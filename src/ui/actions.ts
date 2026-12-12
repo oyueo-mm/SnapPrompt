@@ -22,7 +22,8 @@ export function promptText(ed: Editor) {
   );
 }
 
-const allInstructions = (ed: Editor) => ed.allPages().flatMap((p) => p.page.instructions);
+export const allInstructionsOf = (ed: Editor) => ed.allPages().flatMap((p) => p.page.instructions);
+const allInstructions = allInstructionsOf;
 
 /** Annotated screenshots at original resolution, stacked when there are several. */
 async function imageBlob(ed: Editor, withText: boolean): Promise<Blob> {

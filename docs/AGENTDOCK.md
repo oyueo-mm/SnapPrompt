@@ -1,4 +1,4 @@
-# AgentDock 연동 규격 (초안 v0)
+# AgentDock 연동 규격 (v1)
 
 목표: AgentDock에서 고른 **프로젝트 + 대상 AI**에 맞춰 SnapPrompt가 복사 방식을 자동 설정하고, 결과(이미지·지시문)를 사용자 확인 후 해당 세션으로 넘긴다. 전송은 항상 사용자가 실행한다.
 
@@ -19,24 +19,43 @@ https://oyueo-mm.github.io/SnapPrompt/?target=claude|chatgpt|codex|other
 - `mode`(구현됨): `both`/`composite`/`sequence`/`image`/`text`. 해당 대상의 복사 방식으로 저장(사용자가 이후 바꿀 수 있음). 잘못된 값은 무시.
 - 예: `?project=my-app&target=chatgpt&mode=sequence`
 
-## 예정 파라미터
-| 파라미터 | 의미 |
-|---|---|
-| `return` | `postMessage` 응답을 받을 AgentDock origin (허용 목록과 정확히 일치해야 함) |
+## 3단계 — "AgentDock으로 보내기" (구현됨, AgentDock v0.7.0 수신과 맞춤)
+AgentDock 패널이 `window.open`으로 연 창에서만 버튼이 보인다.
+```
+https://oyueo-mm.github.io/SnapPrompt/?target=claude&project=p-xxxxxxxx&return=chrome-extension://nhpklcbloldfeobacdhhokdiokoolfce
+```
+버튼 표시 조건(모두 만족): `return`이 위 확장 origin과 **정확히 일치**, `project`가 `p-[a-z0-9]{8}`, `window.opener`가 있음. 하나라도 아니면 버튼 없음(복사 기능은 그대로).
 
-## 3단계 — postMessage 핸드오프 (설계)
-SnapPrompt를 AgentDock이 `window.open`으로 열고, 사용자가 "AgentDock으로 보내기"를 누르면:
+### 결과 메시지 `snapprompt/result` v1
 ```ts
 opener.postMessage({
   type: 'snapprompt/result', version: 1,
-  project: string, target: 'claude' | 'chatgpt' | 'codex' | 'other',
-  markdown: string,                 // 번호별 지시문
-  images: { name: string; png: Blob; width: number; height: number }[],  // 원본 해상도
-  composite?: Blob,                 // 대상이 텍스트+이미지 동시 붙여넣기를 지원하지 않을 때
-}, returnOrigin);
+  id: string,                       // crypto.randomUUID(), ACK 짝 맞추기용 (v0.7.0 수신은 무시해도 됨)
+  project: 'p-xxxxxxxx',            // 이 창을 연 토큰 그대로
+  target: 'claude' | 'chatgpt' | 'codex' | 'other',
+  markdown: string,                 // 복사와 같은 번호별 지시문 (여러 이미지면 [이미지 n])
+  images: { name: 'snapprompt-n.png', png: Blob /* image/png, 원본 해상도 */, width, height }[],
+  composite?: Blob,                 // 대상 복사 방식이 '합성 이미지'일 때만
+}, 'chrome-extension://nhpklcbloldfeobacdhhokdiokoolfce');   // targetOrigin 고정 → 다른 opener면 브라우저가 버림
 ```
-- 수신 측은 `event.origin` 검증 필수. SnapPrompt는 `return`이 허용 목록에 없으면 전송하지 않는다.
-- 데이터는 브라우저 간 메시지로만 이동(서버 없음). 실제 AI 세션 입력은 AgentDock이 사용자 확인 후 수행.
+보내기 전 검사(수신 측이 조용히 자르거나 버리는 조건을 먼저 막음, 해상도는 절대 줄이지 않음): 지시문 비어 있음, 20,000자 초과, 이미지 20장 초과, 장당 10MiB 초과, 이미지+합성 합계 50MiB 초과 → 이유를 표시하고 보내지 않음.
+
+### 확인 응답 `snapprompt/ack` v1 (제안 — AgentDock 쪽 구현 필요)
+AgentDock은 대기열 추가가 **끝난 뒤** 보낸 창에 응답:
+```ts
+(ev.source as Window).postMessage(
+  { type: 'snapprompt/ack', version: 1, id: ev.data.id, ok: true }
+  // 거부 시: { ..., ok: false, reason: 'origin' | 'format' | 'unknown-project' | 'empty' | 'too-large' }
+, 'https://oyueo-mm.github.io');
+```
+SnapPrompt는 `ev.source === window.opener`, `ev.origin`이 확장 origin, `id` 일치일 때만 받는다.
+- ACK `ok:true` → "AgentDock 대기열에 추가됨", 버튼 "AgentDock에 보냄"(같은 내용 재전송은 확인 후에만).
+- ACK `ok:false` → 이유 표시, 성공으로 표시하지 않음.
+- 5초 안에 ACK 없음(v0.7.0 포함) → "확인 응답이 없습니다 — 패널에서 대기열 추가 안내 확인" 경고 + "대신 복사". **성공으로 표시하지 않음.** 30초 안에 늦게 온 ACK는 "보냄"으로 바로잡음. 같은 내용을 다시 보내려 하면 중복 가능성을 경고하고 확인 후에만 보냄(v0.7.0 수신은 id로 중복을 거르지 않음).
+- 같은 순간 두 번 클릭해도 한 번만 보냄.
+- opener 닫힘 → 보내지 않고 안내.
+
+AgentDock v0.7.0 `snapprompt-ui.ts`에 넣을 최소 변경(제안): `receive()`가 끝난 뒤와 `acceptResult` 실패 시 위 ACK를 `ev.source`로 보내기.
 
 ## 미정
-- AgentDock 측 허용 origin 목록, 프로젝트 ID 형식
+- AgentDock의 ACK 구현(위 제안) — 구현 전까지 SnapPrompt는 "확인 응답 없음"으로 안내

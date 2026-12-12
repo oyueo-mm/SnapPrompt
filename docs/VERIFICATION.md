@@ -21,6 +21,7 @@
 | 딥링크 target·mode·project 처리, 잘못된 값 무시 | 단위 | 통과 |
 | 자르기: 원본 픽셀 일치, 표시 위치 이동, 영역 밖 표시·지시 제거, 실행 취소 | E2E | 통과 |
 | 지시 문구 템플릿: 삽입·저장·새로고침 후 유지 | E2E | 통과 |
+| AgentDock 보내기: 정확한 origin·토큰·opener일 때만 버튼, v1 메시지·원본 해상도 PNG·합성, ACK 성공/거부/무응답, 중복 클릭, 한도 초과 차단, 패널 닫힘 | E2E (가짜 AgentDock 창) | 통과 |
 
 ## 실제 서비스 붙여넣기 (Claude in Chrome, Windows Chrome, 2026-12-12, 배포본)
 | 복사 방식 / 클립보드 구성 | claude.ai 웹 | ChatGPT 웹 |

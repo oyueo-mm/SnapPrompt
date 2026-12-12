@@ -160,3 +160,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .tpl-row .ib:hover { opacity: 1; }
 .tpl-save { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font-size: 12px; }
 .tpl-save:not(:disabled):hover { color: var(--fg); background: var(--hover); }
+.send-ad { height: 28px; padding: 0 10px; border: 1px solid var(--accent); color: var(--accent); background: transparent; border-radius: 3px; font-weight: 600; }
+.send-ad.sent { border-color: #30a46c; color: #30a46c; }
+.send-ad.stale { border-color: #f76b15; color: #f76b15; }
+.send-ad:disabled { opacity: .6; }

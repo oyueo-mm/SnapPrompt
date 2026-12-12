@@ -589,3 +589,140 @@ test('feedback templates insert, save and persist', async ({ page }) => {
   await page.getByTestId('templates').click();
   await expect(page.getByRole('menuitem').first()).toHaveText('헤더 높이를 48px로');
 });
+
+// ---------- AgentDock hand-off ----------
+const AD = 'chrome-extension://nhpklcbloldfeobacdhhokdiokoolfce';
+
+/** The test page plays the AgentDock panel: it opens SnapPrompt, records postMessage calls and answers with an ACK. */
+async function openFromAgentDock(page: Page, query: string, ack: 'ok' | 'none' | 'late' | string = 'ok') {
+  await page.evaluate(
+    ([ack, AD]) => {
+      const w = window as any;
+      w.__got = [];
+      w.postMessage = (data: any, origin: string) => {
+        w.__got.push({
+          origin,
+          type: data.type,
+          version: data.version,
+          project: data.project,
+          target: data.target,
+          md: data.markdown,
+          imgs: data.images.map((i: any) => [i.name, i.width, i.height, i.png.type, i.png.size > 0]),
+          comp: data.composite ? data.composite.type : null,
+        });
+        if (ack === 'none') return;
+        setTimeout(() => {
+          const pop = w.__popup as Window & typeof globalThis;
+          const ok = ack === 'ok' || ack === 'late';
+          const msg = { type: 'snapprompt/ack', version: 1, id: data.id, ok, reason: ok ? undefined : ack };
+          pop.dispatchEvent(new pop.MessageEvent('message', { data: msg, origin: AD, source: window }));
+        }, ack === 'late' ? 6500 : 50);
+      };
+    },
+    [ack, AD],
+  );
+  const [popup] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.evaluate((q) => ((window as any).__popup = window.open(`/?${q}`)), query),
+  ]);
+  await popup.waitForLoadState();
+  return popup;
+}
+
+async function annotate(p: Page, text: string) {
+  await dropImage(p, 900, 500);
+  await p.keyboard.press('r');
+  await drag(p, [100, 100], [300, 250]);
+  await p.keyboard.type(text);
+  await p.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+}
+
+test('AgentDock: send with ACK, original images, duplicate click guarded', async ({ page }) => {
+  test.setTimeout(60_000);
+  const pop = await openFromAgentDock(page, `target=chatgpt&project=p-ab12cd34&return=${AD}`);
+  await annotate(pop, '테스트 지시');
+  await dropImage(pop, 1000, 600);
+  const btn = pop.getByTestId('send-agentdock');
+  await btn.click();
+  await expect(pop.locator('.toast')).toContainText('대기열에 추가됨', { timeout: 20_000 });
+  await expect(btn).toHaveText('AgentDock에 보냄');
+  const got = await page.evaluate(() => (window as any).__got);
+  expect(got).toHaveLength(1);
+  expect(got[0]).toMatchObject({ origin: AD, type: 'snapprompt/result', version: 1, project: 'p-ab12cd34', target: 'chatgpt', comp: 'image/png' });
+  expect(got[0].md).toContain('1. 테스트 지시');
+  expect(got[0].imgs).toEqual([
+    ['snapprompt-1.png', 900, 500, 'image/png', true],
+    ['snapprompt-2.png', 1000, 600, 'image/png', true],
+  ]);
+  // same content again → asks instead of sending a duplicate
+  await btn.click();
+  await expect(pop.locator('.toast')).toContainText('이미 AgentDock에 보냈습니다');
+  expect(await page.evaluate(() => (window as any).__got.length)).toBe(1);
+  // two clicks in the same tick after an edit → one message
+  await pop.keyboard.press('r');
+  await drag(pop, [400, 300], [600, 450]);
+  await pop.keyboard.type('둘째 지시');
+  await pop.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  await pop.evaluate(() => {
+    const b = document.querySelector('[data-testid=send-agentdock]') as HTMLButtonElement;
+    b.click();
+    b.click();
+  });
+  await expect(pop.locator('.toast')).toContainText('대기열에 추가됨', { timeout: 20_000 });
+  expect(await page.evaluate(() => (window as any).__got.length)).toBe(2);
+});
+
+test('AgentDock: late ACK flips to sent; resend after no ACK warns about duplicates', async ({ page }) => {
+  test.setTimeout(60_000);
+  const pop = await openFromAgentDock(page, `target=claude&project=p-ab12cd34&return=${AD}`, 'late');
+  await annotate(pop, '늦은 확인');
+  const btn = pop.getByTestId('send-agentdock');
+  await btn.click();
+  await expect(pop.locator('.toast')).toContainText('확인 응답이 없습니다', { timeout: 20_000 });
+  await btn.click(); // before the late ACK arrives
+  await expect(pop.locator('.toast')).toContainText('중복될 수 있습니다');
+  await expect(pop.locator('.toast')).toContainText('늦게 확인했습니다', { timeout: 10_000 });
+  await expect(btn).toHaveText('AgentDock에 보냄');
+  expect(await page.evaluate(() => (window as any).__got.length)).toBe(1);
+});
+
+test('AgentDock: refusal, missing ACK, limits and closed panel are reported, never shown as success', async ({ page }) => {
+  test.setTimeout(60_000);
+  let pop = await openFromAgentDock(page, `target=claude&project=p-ab12cd34&return=${AD}`, 'unknown-project');
+  await annotate(pop, '거부 시험');
+  await pop.getByTestId('send-agentdock').click();
+  await expect(pop.locator('.toast')).toContainText('이 창을 연 프로젝트와 다릅니다', { timeout: 20_000 });
+  await expect(pop.getByTestId('send-agentdock')).toHaveText('AgentDock으로 보내기');
+  await pop.close();
+
+  pop = await openFromAgentDock(page, `target=claude&project=p-ab12cd34&return=${AD}`, 'none');
+  await pop.getByTestId('send-agentdock').click();
+  await expect(pop.locator('.toast')).toContainText('확인 응답이 없습니다', { timeout: 20_000 });
+  await expect(pop.getByTestId('send-agentdock')).toHaveText('AgentDock으로 보내기');
+
+  // over the 20,000-character limit → blocked before sending
+  await pop.getByTestId('instruction').locator('textarea').fill('가'.repeat(20_001));
+  await pop.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  const before = await page.evaluate(() => (window as any).__got.length);
+  await pop.getByTestId('send-agentdock').click();
+  await expect(pop.locator('.toast')).toContainText('20,000자');
+  expect(await page.evaluate(() => (window as any).__got.length)).toBe(before);
+
+  // panel closed → clear message
+  await page.close();
+  await pop.getByTestId('send-agentdock').click();
+  await expect(pop.locator('.toast')).toContainText('패널이 닫혀');
+});
+
+test('AgentDock button only for the exact origin, a project token and an opener', async ({ page }) => {
+  await page.goto(`/?project=p-ab12cd34&return=${AD}`); // no opener
+  await dropImage(page, 400, 300);
+  await expect(page.getByTestId('send-agentdock')).toHaveCount(0);
+  for (const q of [`project=p-ab12cd34&return=chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, `project=my-app&return=${AD}`, 'project=p-ab12cd34']) {
+    const pop = await openFromAgentDock(page, q);
+    await dropImage(pop, 400, 300);
+    await expect(pop.getByTestId('send-agentdock')).toHaveCount(0);
+    await expect(pop.getByTestId('copy-all')).toBeVisible();
+    await pop.close();
+  }
+});
