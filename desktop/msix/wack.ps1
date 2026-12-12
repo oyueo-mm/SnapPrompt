@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'CI only' }
 $appcert = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
 if (-not (Test-Path $appcert)) { throw 'App Certification Kit not found on this runner' }
+$Msix = (Resolve-Path $Msix).Path   # appcert needs absolute paths
 $report = Join-Path (Split-Path $Msix) 'wack-report.xml'
 & $appcert reset | Out-Null
 & $appcert test -appxpackagepath $Msix -reportoutputpath $report

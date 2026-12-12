@@ -66,8 +66,14 @@ else { Write-Output "::warning::clipboard unchanged after Ctrl+Enter: $clip (see
 # Tray: the notification area is UI Automation-visible; look for our tooltip text.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-$tray = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) |
-  Where-Object { $_.Current.Name -like '*SnapPrompt*' } | Select-Object -First 1
+function Find-Tray { [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) |
+  Where-Object { $_.Current.Name -like '*Ctrl+Shift+2*' } | Select-Object -First 1 }   # tray tooltip, not the taskbar button
+$tray = Find-Tray
+if (-not $tray) {   # Windows 11 may hide new icons in the overflow flyout: open it and look again
+  $chev = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) |
+    Where-Object { $_.Current.AutomationId -eq 'SystemTrayIcon' -or $_.Current.Name -match 'hidden icons|숨겨진 아이콘' } | Select-Object -First 1
+  if ($chev) { ($chev.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke(); Start-Sleep -Seconds 2; Shot '4-tray-overflow'; $tray = Find-Tray; Chord @(0x1B) }
+}
 if ($tray) { Write-Output "tray icon found: $($tray.Current.Name)" } else { Write-Output '::warning::tray icon not found via UI Automation (may be in overflow; see screenshots)' }
 
 Stop-Process -Id $proc.Id
