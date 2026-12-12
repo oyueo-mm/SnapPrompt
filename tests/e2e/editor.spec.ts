@@ -341,3 +341,179 @@ test('multiple screenshots: continuous numbers, per-page export, switch, autosav
   await page.locator('.toast').getByRole('button', { name: '실행 취소' }).click();
   await expect(page.getByTestId('pagestrip').locator('li')).toHaveCount(2);
 });
+
+test('stacked image copy keeps each screenshot pixel-exact at original size', async ({ page }) => {
+  test.setTimeout(60_000);
+  await dropImage(page, 800, 500);
+  await dropImage(page, 1000, 600);
+  await page.getByTitle('이미지만 복사').click();
+  await expect(page.locator('.toast')).toContainText('결합', { timeout: 20_000 });
+  const r = await page.evaluate(async () => {
+    const ed = (window as any).snapprompt;
+    const items = await navigator.clipboard.read();
+    const bmp = await createImageBitmap(await items[0].getType('image/png'));
+    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    const x = c.getContext('2d')!;
+    x.drawImage(bmp, 0, 0);
+    const px = (cx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, a: number, b: number) => [...cx.getImageData(a, b, 1, 1).data];
+    const p1 = ((await ed.renderPage(0)) as HTMLCanvasElement).getContext('2d')!;
+    const p2 = ((await ed.renderPage(1)) as HTMLCanvasElement).getContext('2d')!;
+    return {
+      size: [bmp.width, bmp.height],
+      a: [px(x, 123, 77), px(p1, 123, 77)],
+      b: [px(x, 777, 508 + 555), px(p2, 777, 555)],
+      pad: px(x, 900, 10),
+    };
+  });
+  expect(r.size).toEqual([1000, 500 + 600 + 8]);
+  expect(r.a[0]).toEqual(r.a[1]);
+  expect(r.b[0]).toEqual(r.b[1]);
+  expect(r.pad).toEqual([255, 255, 255, 255]);
+});
+
+test('autosave: failure is surfaced, flushes on hide, corrupt save is kept aside', async ({ page }) => {
+  test.setTimeout(60_000);
+  await dropImage(page, 800, 500);
+  await page.waitForTimeout(800);
+
+  // quota failure → visible warning, recovers on next successful save
+  await page.evaluate(() => {
+    const orig = IDBObjectStore.prototype.put;
+    (window as any).__put = orig;
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await page.keyboard.press('r');
+  await drag(page, [100, 100], [300, 250]);
+  await expect(page.locator('.toast')).toContainText('자동 저장 실패', { timeout: 5000 });
+  await expect(page.getByTestId('save-error')).toBeVisible();
+  await page.evaluate(() => (IDBObjectStore.prototype.put = (window as any).__put));
+  await page.keyboard.type('저장 복구');
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  await expect(page.getByTestId('save-error')).toHaveCount(0, { timeout: 5000 });
+
+  // edit then hide immediately (before debounce) → still saved
+  await page.getByTestId('instruction').locator('textarea').fill('숨김 직전 수정');
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(page.getByTestId('instruction').locator('textarea')).toHaveValue('숨김 직전 수정');
+
+  // corrupt autosave → kept aside, app starts empty without errors
+  await page.evaluate(
+    () =>
+      new Promise<void>((res) => {
+        const r = indexedDB.open('snapprompt', 1);
+        r.onsuccess = () => {
+          const t = r.result.transaction('kv', 'readwrite');
+          t.objectStore('kv').put({ version: 2, images: [], pages: [{ id: 'x', imageId: null, objects: '{broken', instructions: [] }], pageIndex: 0 }, 'doc');
+          t.oncomplete = () => res();
+        };
+      }),
+  );
+  await page.reload();
+  await expect(page.locator('.toast')).toContainText('따로 보관');
+  await expect(page.locator('.empty')).toBeVisible();
+  const keys = await page.evaluate(
+    () =>
+      new Promise<string[]>((res) => {
+        const r = indexedDB.open('snapprompt', 1);
+        r.onsuccess = () => {
+          const q = r.result.transaction('kv').objectStore('kv').getAllKeys();
+          q.onsuccess = () => res(q.result as string[]);
+        };
+      }),
+  );
+  expect(keys.some((k) => k.startsWith('doc.broken.'))).toBe(true);
+});
+
+test('smart guides snap to image edge; numeric position/size and font size', async ({ page }) => {
+  await dropImage(page, 1200, 800);
+  await page.keyboard.press('r');
+  await drag(page, [200, 200], [400, 350]);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('v');
+  const box = () => page.evaluate(() => (window as any).snapprompt.getState().selection?.box);
+  // grab the rect border and move it so its left edge lands ~3px from the image edge → snaps to 0
+  const b0 = await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].getBoundingRect());
+  const from = await toPage(page, b0.left + 1, b0.top + 60);
+  const to = await toPage(page, 3 + 1, b0.top + 60 + 40);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, to.y, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  expect((await box()).x).toBe(0);
+  await expect(page.getByLabel('X 위치 (이미지 px)')).toHaveValue('0');
+
+  // numeric edit
+  const w = page.getByLabel('너비 (이미지 px)');
+  await w.fill('400');
+  await w.press('Enter');
+  expect((await box()).w).toBe(400);
+  const y = page.getByLabel('Y 위치 (이미지 px)');
+  await y.fill('500');
+  await y.press('Enter');
+  expect((await box()).y).toBe(500);
+  await y.press('Escape'); // leave the field so the shortcut reaches the editor
+  await page.keyboard.press('Control+z');
+  expect((await box())?.y ?? -1).not.toBe(500);
+
+  // text font size
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('t');
+  const p = await toPage(page, 700, 200);
+  await page.mouse.click(p.x, p.y);
+  await page.keyboard.type('라벨');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const ed = (window as any).snapprompt;
+    const t = ed.canvas.getObjects().find((o: any) => o.type === 'i-text');
+    ed.canvas.setActiveObject(t);
+    ed.canvas.requestRenderAll();
+    ed.canvas.fire('selection:created', { selected: [t] });
+  });
+  const fs = page.getByLabel('글자 크기 (px)');
+  await fs.fill('64');
+  await fs.press('Enter');
+  const size = await page.evaluate(() => {
+    const t = (window as any).snapprompt.canvas.getObjects().find((o: any) => o.type === 'i-text');
+    return t.fontSize * t.scaleY;
+  });
+  expect(size).toBe(64);
+});
+
+test('sequence copy steps through each screenshot then the text', async ({ page }) => {
+  test.setTimeout(90_000);
+  await dropImage(page, 800, 500);
+  await page.keyboard.press('r');
+  await drag(page, [100, 100], [300, 250]);
+  await page.keyboard.type('첫째');
+  await dropImage(page, 1000, 600);
+  await page.getByTestId('mode').selectOption('sequence');
+  const btn = page.getByTestId('copy-all');
+  const clip = () =>
+    page.evaluate(async () => {
+      const it = (await navigator.clipboard.read())[0];
+      if (it.types.includes('image/png')) {
+        const b = await createImageBitmap(await it.getType('image/png'));
+        return `${b.width}x${b.height}`;
+      }
+      return await (await it.getType('text/plain')).text();
+    });
+  await btn.click();
+  await expect(page.locator('.toast')).toContainText('1/3', { timeout: 20_000 });
+  expect(await clip()).toBe('800x500');
+  await btn.click();
+  await expect(page.locator('.toast')).toContainText('2/3', { timeout: 20_000 });
+  expect(await clip()).toBe('1000x600');
+  await btn.click();
+  await expect(page.locator('.toast')).toContainText('3/3', { timeout: 20_000 });
+  expect(await clip()).toContain('1. 첫째');
+});

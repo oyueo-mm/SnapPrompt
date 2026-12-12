@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { Tool } from '../core/types';
 import type { Editor, EditorState, Toast } from '../engine/editor';
 import { copyOriginal, exportProject, importProject, savePng } from './actions';
+import { NumField } from './NumField';
 import { Icon } from './icons';
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
@@ -134,6 +135,21 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
             <label className="opacity" title="투명도">
               <input type="range" min={0.1} max={1} step={0.05} value={sel.opacity} onChange={(e) => ed.setOpacity(+e.target.value)} />
             </label>
+          )}
+          {sel.fontSize !== null && (
+            <NumField label="T" title="글자 크기 (px)" value={sel.fontSize} min={4} onCommit={(n) => ed.setFontSize(n)} />
+          )}
+          {sel.box && (
+            <>
+              <NumField label="X" title="X 위치 (이미지 px)" value={sel.box.x} onCommit={(x) => ed.setBox({ x })} />
+              <NumField label="Y" title="Y 위치 (이미지 px)" value={sel.box.y} onCommit={(y) => ed.setBox({ y })} />
+              {sel.fontSize === null && (
+                <>
+                  <NumField label="W" title="너비 (이미지 px)" value={sel.box.w} min={1} onCommit={(w) => ed.setBox({ w })} />
+                  <NumField label="H" title="높이 (이미지 px)" value={sel.box.h} min={1} onCommit={(h) => ed.setBox({ h })} />
+                </>
+              )}
+            </>
           )}
           <button className="ib" title="앞으로 (])" onClick={() => ed.layer('up')}>
             <Icon name="up" />

@@ -16,10 +16,12 @@ https://oyueo-mm.github.io/SnapPrompt/?target=claude|chatgpt|codex|other
 - `project`(영문·숫자·`._-`, 64자 이내): 대상·복사 방식 선택을 프로젝트별로 기억(`localStorage` `copy:<project>`). 처음엔 전역 설정에서 시작.
 - 다중 이미지: 텍스트는 `[이미지 n]` 머리글 + 연속 번호, 이미지는 세로 결합 1장(합성 방식은 결합 이미지 아래 지시문).
 
+- `mode`(구현됨): `both`/`composite`/`sequence`/`image`/`text`. 해당 대상의 복사 방식으로 저장(사용자가 이후 바꿀 수 있음). 잘못된 값은 무시.
+- 예: `?project=my-app&target=chatgpt&mode=sequence`
+
 ## 예정 파라미터
 | 파라미터 | 의미 |
 |---|---|
-| `mode` | 복사 방식 강제(`both`/`composite`/`sequence`/`image`/`text`) |
 | `return` | `postMessage` 응답을 받을 AgentDock origin (허용 목록과 정확히 일치해야 함) |
 
 ## 3단계 — postMessage 핸드오프 (설계)

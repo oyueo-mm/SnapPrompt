@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { type CopyPrefs, normalize, resolveMode } from './core/targets';
+import { type CopyPrefs, fromLink, normalize, prefsKey, resolveMode } from './core/targets';
 import type { Style, Tool } from './core/types';
 import { Editor, type Toast } from './engine/editor';
-import { idbGet, idbSet, prefs } from './storage/db';
-import { copy } from './ui/actions';
+import { describeSaveError, idbGet, idbSet, prefs, requestPersist } from './storage/db';
+import { copy, exportProject } from './ui/actions';
 import { BottomBar } from './ui/BottomBar';
 import { Help } from './ui/Help';
 import { Panel } from './ui/Panel';
@@ -29,18 +29,14 @@ export default function App() {
   const stageEl = useRef<HTMLDivElement>(null);
   const [ed, setEd] = useState<Editor | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  // AgentDock / deep link: ?target=chatgpt&project=<id> (see docs/AGENTDOCK.md).
+  // AgentDock / deep link: ?target=chatgpt&mode=composite&project=<id> (see docs/AGENTDOCK.md).
   // With a project, copy target/mode choices are remembered per project.
-  const [copyKey] = useState(() => {
-    const p = new URLSearchParams(location.search).get('project');
-    return p && /^[\w.-]{1,64}$/.test(p) ? `copy:${p}` : 'copy';
-  });
-  const [copyPrefs, setCopyPrefs] = useState<CopyPrefs>(() => {
-    const saved = normalize(prefs.get(copyKey, null) ?? prefs.get('copy', null));
-    const t = new URLSearchParams(location.search).get('target');
-    return t ? normalize({ ...saved, target: t }) : saved;
-  });
+  const [copyKey] = useState(() => prefsKey(new URLSearchParams(location.search)));
+  const [copyPrefs, setCopyPrefs] = useState<CopyPrefs>(() =>
+    fromLink(normalize(prefs.get(copyKey, null) ?? prefs.get('copy', null)), new URLSearchParams(location.search)),
+  );
   const copyMode = resolveMode(copyPrefs);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [copiedRev, setCopiedRev] = useState<number | null>(null);
   const [theme, setTheme] = useState<Theme>(() => prefs.get('theme', 'system'));
   const [help, setHelp] = useState(false);
@@ -61,11 +57,44 @@ export default function App() {
     const e = new Editor(canvasEl.current!, style);
     e.onToast = showToast;
     e.onCreated = (sid) => setFocusIns({ sid, n: Date.now() });
+    // autosave: debounced, flushed when the page is hidden/closed; failures are surfaced once
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
-    e.onCommit = () => {
+    let dirty = false;
+    let failed = false;
+    let ready = false; // never overwrite the saved doc before it has been restored
+    const save = async () => {
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => void idbSet('doc', e.serialize()).catch(() => {}), 400);
+      if (!dirty || !ready) return;
+      dirty = false;
+      try {
+        await idbSet('doc', e.serialize());
+        if (failed) showToast({ text: '자동 저장이 다시 동작합니다', kind: 'ok' });
+        failed = false;
+        setSaveError(null);
+        void requestPersist();
+      } catch (err) {
+        dirty = true;
+        const msg = await describeSaveError(err);
+        setSaveError(msg);
+        if (!failed)
+          showToast({
+            text: `자동 저장 실패 — ${msg}. 프로젝트 파일로 저장해 두세요`,
+            kind: 'error',
+            actions: [{ label: '프로젝트 파일 저장', run: () => void exportProject(e) }],
+          });
+        failed = true;
+      }
     };
+    e.onCommit = () => {
+      dirty = true;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => void save(), 400);
+    };
+    const flush = () => {
+      if (document.visibilityState === 'hidden') void save();
+    };
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', flush);
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       e.resize(Math.floor(width), Math.floor(height));
@@ -73,15 +102,30 @@ export default function App() {
     ro.observe(stageEl.current!);
     void idbGet<any>('doc')
       .then(async (doc) => {
-        if (doc?.pages || doc?.objects) await e.hydrate(doc);
+        if (doc?.pages || doc?.objects) {
+          try {
+            await e.hydrate(doc);
+          } catch {
+            // keep the unreadable copy aside instead of overwriting it with an empty document
+            await idbSet(`doc.broken.${Date.now()}`, doc).catch(() => {});
+            showToast({ text: '자동 저장본 일부를 읽지 못해 따로 보관했습니다. 새로 시작합니다', kind: 'warn' });
+            e.clearAll();
+          }
+        }
         e.fit();
       })
-      .catch(() => {});
+      .catch(() => showToast({ text: '자동 저장소를 열 수 없습니다 (사생활 보호 모드 등). 프로젝트 파일 저장을 사용하세요', kind: 'warn' }))
+      .finally(() => {
+        ready = true;
+        if (dirty) void save();
+      });
     setEd(e);
     (window as unknown as { snapprompt: Editor }).snapprompt = e; // debugging & e2e
     return () => {
       ro.disconnect();
       clearTimeout(saveTimer);
+      document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('pagehide', flush);
       e.dispose();
     };
   }, [showToast]);
@@ -317,6 +361,7 @@ export default function App() {
           onCopy={() => void copyAll()}
           copied={copiedRev === null ? null : copiedRev === state.revision ? 'fresh' : 'stale'}
           toast={showToast}
+          saveError={saveError}
         />
       )}
       {toast && (

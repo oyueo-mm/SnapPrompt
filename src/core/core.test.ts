@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { move, numberMap, prune, toHtml, toMarkdown } from './instructions';
 import { History } from './history';
-import { compositeLayout, wrapText } from './layout';
+import { canvasFits, compositeLayout, stackSize, wrapText } from './layout';
 
 const list = [
   { id: 'a', objectId: 'o1', text: '버튼 색상 변경' },
@@ -65,7 +65,7 @@ describe('layout', () => {
   });
 });
 
-import { normalize, resolveMode, setMode } from './targets';
+import { fromLink, normalize, prefsKey, resolveMode, setMode } from './targets';
 
 describe('copy targets', () => {
   it('auto defaults per target, overrides remembered per target', () => {
@@ -80,5 +80,49 @@ describe('copy targets', () => {
     p = setMode(p, 'composite'); // back to default → override cleared
     expect(p.overrides.chatgpt).toBeUndefined();
     expect(normalize({ target: 'bogus', overrides: 3 })).toEqual({ target: 'claude', overrides: {} });
+  });
+});
+
+describe('canvas limits', () => {
+  it('stackSize sums heights with gap and takes max width', () => {
+    expect(stackSize([{ width: 800, height: 500 }])).toEqual({ width: 800, height: 500, gap: 0 });
+    const s = stackSize([{ width: 2400, height: 1600 }, { width: 1000, height: 600 }]);
+    expect(s).toEqual({ width: 2400, height: 1600 + 600 + 12, gap: 12 });
+  });
+  it('canvasFits rejects side and area overflow', () => {
+    expect(canvasFits(3840, 2160 * 10)).toBe(true);
+    expect(canvasFits(1000, 40000)).toBe(false);
+    expect(canvasFits(20000, 20000)).toBe(false);
+    expect(canvasFits(0, 10)).toBe(false);
+  });
+});
+
+describe('deep link', () => {
+  const base = normalize(null);
+  it('applies target and mode, ignores unknown values', () => {
+    const p = fromLink(base, new URLSearchParams('target=chatgpt&mode=sequence'));
+    expect(p.target).toBe('chatgpt');
+    expect(resolveMode(p)).toBe('sequence');
+    const q = fromLink(base, new URLSearchParams('target=evil&mode=rm'));
+    expect(q).toEqual(base);
+  });
+  it('project key is sanitized', () => {
+    expect(prefsKey(new URLSearchParams('project=my-app.v2'))).toBe('copy:my-app.v2');
+    expect(prefsKey(new URLSearchParams('project=../x y'))).toBe('copy');
+    expect(prefsKey(new URLSearchParams(''))).toBe('copy');
+  });
+});
+
+import { snapBox } from './snap';
+describe('snapBox', () => {
+  const targets = { xs: [0, 500, 1000], ys: [0, 300, 600] };
+  it('snaps nearest edge or centre within threshold', () => {
+    const r = snapBox({ left: 497, top: 100, width: 100, height: 50 }, targets, 6);
+    expect(r).toEqual({ dx: 3, dy: 0, gx: 500, gy: null });
+    const c = snapBox({ left: 448, top: 276, width: 100, height: 50 }, targets, 6); // centre x 498, centre y 301
+    expect(c).toEqual({ dx: 2, dy: -1, gx: 500, gy: 300 });
+  });
+  it('does nothing outside threshold', () => {
+    expect(snapBox({ left: 520, top: 120, width: 10, height: 10 }, targets, 6)).toEqual({ dx: 0, dy: 0, gx: null, gy: null });
   });
 });
