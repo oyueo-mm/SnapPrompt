@@ -37,7 +37,11 @@ function Shot([string]$name) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-  $bmp.Save((Join-Path $ShotDir "$name.png")); $g.Dispose(); $bmp.Dispose()
+  $bmp.Save((Join-Path $ShotDir "$name.png"))
+  $th = New-Object System.Drawing.Bitmap $bmp, 800, ([int]($b.Height * 800 / $b.Width))
+  $ms = New-Object IO.MemoryStream; $th.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  Write-Output "SHOT-B64 $name $([Convert]::ToBase64String($ms.ToArray()))"
+  $th.Dispose(); $g.Dispose(); $bmp.Dispose()
 }
 Add-Type -Namespace W -Name Kb -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
 function Chord([byte[]]$keys) {
@@ -54,11 +58,10 @@ Set-Clipboard -Value 'before'
 Chord @(0x11, 0x0D)                 # Ctrl+Enter → copy all
 Start-Sleep -Seconds 3
 Shot '3-after-copy'
-$img = Get-Clipboard -Format Image
-$txt = Get-Clipboard -Raw
-if ($img) { Write-Output "clipboard image $($img.Width)x$($img.Height)" }
-elseif ($txt -and $txt -ne 'before') { Write-Output "clipboard text: $($txt.Substring(0, [math]::Min(60, $txt.Length)))" }
-else { Write-Output '::warning::clipboard unchanged after Ctrl+Enter (see screenshots)' }
+# Windows PowerShell (STA) can read image formats; pwsh's Get-Clipboard is text-only.
+$clip = powershell.exe -NoProfile -STA -Command 'Add-Type -AssemblyName System.Windows.Forms; $i=[Windows.Forms.Clipboard]::GetImage(); $t=[Windows.Forms.Clipboard]::GetText(); if ($i) { "image $($i.Width)x$($i.Height)" }; if ($t) { "text " + $t.Substring(0,[math]::Min(60,$t.Length)).Replace("`n"," ") }'
+if ($clip -and -not ($clip -join ' ').Contains('text before')) { $clip | ForEach-Object { Write-Output "clipboard: $_" } }
+else { Write-Output "::warning::clipboard unchanged after Ctrl+Enter: $clip (see screenshots)" }
 
 # Tray: the notification area is UI Automation-visible; look for our tooltip text.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
