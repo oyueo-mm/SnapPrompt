@@ -126,3 +126,35 @@ describe('snapBox', () => {
     expect(snapBox({ left: 520, top: 120, width: 10, height: 10 }, targets, 6)).toEqual({ dx: 0, dy: 0, gx: null, gy: null });
   });
 });
+
+import { dragRect, intersects } from './crop';
+describe('crop', () => {
+  it('dragRect normalizes direction, rounds and clamps', () => {
+    expect(dragRect(300.4, 200.6, 100.2, 50.1, 1000, 800)).toEqual({ x: 100, y: 50, w: 200, h: 151 });
+    expect(dragRect(-20, -5, 1200, 900, 1000, 800)).toEqual({ x: 0, y: 0, w: 1000, h: 800 });
+  });
+  it('intersects excludes boxes fully outside', () => {
+    const r = { x: 100, y: 100, w: 100, h: 100 };
+    expect(intersects(r, { left: 150, top: 150, width: 10, height: 10 })).toBe(true);
+    expect(intersects(r, { left: 0, top: 0, width: 100, height: 100 })).toBe(false);
+    expect(intersects(r, { left: 190, top: 0, width: 50, height: 120 })).toBe(true);
+  });
+});
+
+import { addTemplate, applyTemplate, normalizeTemplates, removeTemplate, DEFAULT_TEMPLATES } from './templates';
+describe('templates', () => {
+  it('normalizes stored lists', () => {
+    expect(normalizeTemplates(null)).toBe(DEFAULT_TEMPLATES);
+    expect(normalizeTemplates([' a ', 'a', 3, '', 'b'])).toEqual(['a', 'b']);
+  });
+  it('adds to front without duplicates, removes', () => {
+    expect(addTemplate(['x'], '  새  문구 ')).toEqual(['새 문구', 'x']);
+    expect(addTemplate(['x'], 'x')).toEqual(['x']);
+    expect(removeTemplate(['a', 'b'], 'a')).toEqual(['b']);
+  });
+  it('applies to empty or existing text', () => {
+    expect(applyTemplate('', '여백을 줄여 주세요')).toBe('여백을 줄여 주세요');
+    expect(applyTemplate('버튼 색 변경', '정렬')).toBe('버튼 색 변경. 정렬');
+    expect(applyTemplate('끝났다. ', '정렬')).toBe('끝났다. 정렬');
+  });
+});

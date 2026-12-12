@@ -8,6 +8,7 @@ export interface Instruction {
 
 export type Tool =
   | 'select'
+  | 'crop'
   | 'rect'
   | 'ellipse'
   | 'arrow'

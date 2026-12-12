@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Editor, EditorState } from '../engine/editor';
 import { Icon } from './icons';
+import { Templates } from './Templates';
 
 interface Props {
   ed: Editor;
@@ -15,6 +16,7 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  const [lastFocus, setLastFocus] = useState<string | null>(null);
 
   // newly created numbered shape → jump straight into typing its instruction
   useEffect(() => {
@@ -94,7 +96,10 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
                 value={ins.text}
                 placeholder={ins.objectId ? '수정할 내용' : '추가 지시 (이미지 표시 없음)'}
                 aria-label={`지시사항 ${i + 1 + state.numberOffset}`}
-                onFocus={() => ed.focus(ins.objectId ?? null)}
+                onFocus={() => {
+                  setLastFocus(ins.id);
+                  ed.focus(ins.objectId ?? null);
+                }}
                 onChange={(e) => ed.editInstruction(ins.id, e.target.value)}
                 onKeyDown={(e) => {
                   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -118,15 +123,18 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
         })}
       </ol>
       {list.length === 0 && <p className="hint">번호 도형(영역·원·화살표·펜)을 그리면 여기에 지시 항목이 생깁니다.</p>}
-      <button
-        className="add"
-        onClick={() => {
-          const id = ed.addInstruction();
-          requestAnimationFrame(() => refs.current.get(id)?.focus());
-        }}
-      >
-        <Icon name="plus" size={14} /> 지시 추가
-      </button>
+      <div className="panel-foot">
+        <button
+          className="add"
+          onClick={() => {
+            const id = ed.addInstruction();
+            requestAnimationFrame(() => refs.current.get(id)?.focus());
+          }}
+        >
+          <Icon name="plus" size={14} /> 지시 추가
+        </button>
+        <Templates ed={ed} state={state} targetId={lastFocus} focus={(id) => refs.current.get(id)?.focus()} />
+      </div>
     </aside>
   );
 }

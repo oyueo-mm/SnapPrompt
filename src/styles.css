@@ -146,3 +146,17 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .save-err { height: 24px; padding: 0 8px; border: 1px solid var(--danger); color: var(--danger); background: transparent; border-radius: 3px; font-size: 12px; }
 .num-f { display: inline-flex; align-items: center; gap: 2px; margin: 0 2px; font-size: 11px; color: var(--muted); }
 .num-f input { width: 44px; height: 24px; padding: 0 3px; border: 1px solid var(--line); background: var(--input); color: var(--fg); border-radius: 3px; font: 12px ui-monospace, monospace; text-align: right; }
+.txtbtn { height: 24px; padding: 0 8px; margin: 0 2px; border: 1px solid var(--line); background: var(--input); color: var(--fg); border-radius: 3px; font-size: 12px; }
+.txtbtn:disabled { opacity: .5; }
+.crop-size { font: 12px ui-monospace, monospace; margin: 0 6px; }
+.panel-foot { display: flex; align-items: flex-start; flex-wrap: wrap; }
+.tpl { display: contents; }
+.tpl-pop { flex-basis: 100%; margin: 0 8px 8px; padding: 4px 0; background: var(--input); border: 1px solid var(--line); }
+.tpl-hint { padding: 2px 10px 4px; font-size: 11px; }
+.tpl-row { display: flex; align-items: center; }
+.tpl-row > button[role=menuitem] { flex: 1; text-align: left; padding: 5px 10px; border: 0; background: none; color: var(--fg); font-size: 12px; }
+.tpl-row > button[role=menuitem]:hover { background: var(--hover); }
+.tpl-row .ib { width: 22px; height: 22px; opacity: .5; }
+.tpl-row .ib:hover { opacity: 1; }
+.tpl-save { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font-size: 12px; }
+.tpl-save:not(:disabled):hover { color: var(--fg); background: var(--hover); }
