@@ -44,6 +44,6 @@
 - 여러 이미지 복사를 Claude·ChatGPT에 실제 붙여넣기 (세로 결합 이미지)
 - PWA: 설치 조건(매니페스트·아이콘 192/512·maskable·standalone·서비스 워커 제어·launchQueue)은 배포본에서 확인. 실제 설치 버튼 클릭(브라우저 승인 화면), 탐색기에서 "SnapPrompt로 열기", 창 복귀 시 클립보드 가져오기(권한 프롬프트)
 - 데스크톱 앱(Windows): 설치(미서명 경고), 트레이 표시, Ctrl+Shift+2 캡처가 편집기에 추가되는지, 고DPI·다중 모니터, 창 닫기 후 트레이 상주. CI에서는 Windows 빌드 성공만 확인
-- 데스크톱 MSIX: CI에서 설치·패키지 경로 실행·전역 단축키 점유까지 확인. Store 설치본이 Smart App Control을 통과하는지, MSIX에서 트레이·캡처는 실기기 미검증(Store 등록 후)
+- 데스크톱 MSIX: CI(Windows 러너, 1024×768)에서 설치·실행·단축키·캡처·클립보드·트레이·WACK 통과. 실기기 미검증: Store 설치본의 Smart App Control 통과, 고DPI·다중 모니터, 사용자 PC 단축키 충돌
 - Edge, Safari, Firefox / macOS
 - 8K 이상 이미지 성능·메모리, 스크린리더 접근성

@@ -17,8 +17,9 @@ Tauri 공식 Store 안내는 EXE/MSI 링크 방식인데, 이 방식은 **설치
 | 기능 | MSIX에서 | 근거 |
 |---|---|---|
 | 전역 단축키 Ctrl+Shift+2 | 유지 | Win32 `RegisterHotKey` 그대로. **CI 스모크 테스트에서 설치된 패키지가 단축키를 점유하는지 확인** |
-| 트레이 상주 | 유지(예상) | `Shell_NotifyIcon`, full-trust 제약 없음. 실기기 미검증 |
-| 화면 캡처(xcap) | 유지(예상) | GDI/DXGI 캡처, full-trust 제약 없음. 실기기 미검증 |
+| 트레이 상주 | 유지 | CI: UI Automation으로 트레이 아이콘(툴팁 "Ctrl+Shift+2") 확인 |
+| 화면 캡처(xcap) | 유지 | CI: 단축키 → 편집기에 캡처 이미지 표시(화면 캡처로 확인) |
+| 클립보드 복사 | 유지 | CI: Ctrl+Enter 후 클립보드에 이미지 확인 |
 | 편집기 데이터(IndexedDB) | 유지 | AppData 쓰기는 패키지 전용 위치로 리디렉션. **앱 제거 시 함께 삭제** |
 | WebView2 | Windows 11 기본 포함 | 구형 Windows 10에서 런타임 없으면 실행 불가 → Store 설명에 명시 |
 | 시작 시 자동 실행(향후) | 레지스트리 Run 대신 `StartupTask` 확장 필요 | 구현 시 매니페스트 수정 |
@@ -30,7 +31,7 @@ Tauri 공식 Store 안내는 EXE/MSI 링크 방식인데, 이 방식은 **설치
 4. 아티팩트 `SnapPrompt-msix-store-unsigned` (14일)
 
 Store 정체성은 `desktop/msix/store.json`(공개 값): **SnapPrompt Studio**, `oyueo.mm.SnapPromptStudio`, `CN=145F6423-…`, Store ID `9PNMVMKM6XL7`. 저장소 이름·웹 주소는 SnapPrompt 유지.
-CI 추가 검사: Windows App Certification Kit(WACK, Store 사전 검사와 동일 계열), 단축키→캡처→Enter→Ctrl+Enter 복사 후 클립보드 확인, UI Automation으로 트레이 아이콘 확인, 단계별 화면 캡처(`msix-ci-evidence` 아티팩트).
+CI 추가 검사: Windows App Certification Kit(WACK) **전체 PASS**(선택 항목 'Blocked executables'만 경고: Rust/Tauri 바이너리의 CreateProcess·cmd 문자열 참조, 앱은 실제로 실행하지 않음), 단축키→캡처→Enter→Ctrl+Enter 복사 후 클립보드 확인, UI Automation으로 트레이 아이콘 확인, 단계별 화면 캡처(`msix-ci-evidence` 아티팩트).
 
 ## 업데이트·배포 자동화 (`.github/workflows/desktop-release.yml`)
 1. `desktop/src-tauri/tauri.conf.json`의 `version` 올림(Store는 버전이 증가해야 함, 4번째 자리는 항상 0)
