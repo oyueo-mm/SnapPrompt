@@ -5,8 +5,8 @@ import { download, writeClipboard } from '../export/clipboard';
 import { composite, toBlob } from '../export/composite';
 
 export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
-  { id: 'both', label: '이미지+텍스트', hint: 'claude.ai: 한 번에 둘 다 붙음. ChatGPT: 텍스트만 붙음 → 합성 이미지 또는 연속 복사 사용' },
-  { id: 'composite', label: '합성 이미지', hint: '지시문을 이미지 아래에 그려 넣은 한 장의 이미지 (ChatGPT에 권장)' },
+  { id: 'both', label: '이미지+텍스트', hint: '한 번의 붙여넣기로 이미지와 지시문 (ChatGPT는 텍스트만 받음)' },
+  { id: 'composite', label: '합성 이미지', hint: '지시문을 이미지 아래에 그려 넣은 한 장의 이미지' },
   { id: 'sequence', label: '연속 복사', hint: '1회: 이미지, 붙여넣은 뒤 2회: 텍스트' },
   { id: 'image', label: '이미지만', hint: '주석이 그려진 이미지' },
   { id: 'text', label: '텍스트만', hint: '번호별 Markdown 지시문' },
@@ -27,10 +27,13 @@ const fallbacks = (ed: Editor, toast: (t: Toast) => void): Toast['actions'] => [
 ];
 
 /** Must be invoked directly from a click/keydown handler (clipboard needs the user gesture). */
-export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void) {
+export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void): Promise<boolean> {
   const text = promptText(ed);
   const full = ed.getState().image ? ed.renderFull() : null;
-  if (!full && !text) return toast({ text: '복사할 이미지나 지시사항이 없습니다', kind: 'warn' });
+  if (!full && !text) {
+    toast({ text: '복사할 이미지나 지시사항이 없습니다', kind: 'warn' });
+    return false;
+  }
 
   let parts: { png?: Promise<Blob>; text?: string };
   let label: string;
@@ -51,11 +54,17 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
     else parts = { text };
     label = '합성 이미지 복사됨';
   } else if (mode === 'image') {
-    if (!full) return toast({ text: '이미지가 없습니다', kind: 'warn' });
+    if (!full) {
+      toast({ text: '이미지가 없습니다', kind: 'warn' });
+      return false;
+    }
     parts = { png: toBlob(full) };
     label = '이미지 복사됨';
   } else if (mode === 'text') {
-    if (!text) return toast({ text: '지시사항이 없습니다', kind: 'warn' });
+    if (!text) {
+      toast({ text: '지시사항이 없습니다', kind: 'warn' });
+      return false;
+    }
     parts = { text };
     label = '지시문 복사됨';
   } else {
@@ -67,7 +76,8 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
   toast({ text: '복사 중…' });
   const r = await pending;
   if (r.ok) toast({ text: label, kind: 'ok' });
-  else toast({ text: `복사 실패: ${r.reason}`, kind: 'error', actions: fallbacks(ed, toast) });
+  else toast({ text: `복사 실패 — 클립보드에는 이전 내용이 남아 있습니다. ${r.reason}`, kind: 'error', actions: fallbacks(ed, toast) });
+  return r.ok;
 }
 
 export async function copyOriginal(ed: Editor, toast: (t: Toast) => void) {

@@ -6,6 +6,8 @@
 
 **실서비스 검증(Chrome):** claude.ai는 이미지+텍스트 한 번에 성공, ChatGPT는 텍스트만 붙음 → 합성/연속 복사. 상세 `docs/VERIFICATION.md`.
 
-**다음 작업:** 대상별 복사 방식 자동 선택 검토(ChatGPT=합성) → `BACKLOG.md` Phase 2 (다중 이미지, 스냅/정렬, 속성 정밀 편집, 비교).
+**최근:** 대상 서비스별 복사 방식 자동 선택, "다시 복사" 표시, AgentDock 딥링크(`?target=`) — `docs/AGENTDOCK.md`.
+
+**다음 작업:** Codex·기타 서비스 실검증 후 기본값 확정 → `BACKLOG.md` Phase 2 (다중 이미지, 스냅/정렬, 속성 정밀 편집, 비교).
 
 **주의:** Fabric v7 기본 origin=center (shapes.ts에서 left/top으로 고정). StrictMode 사용 안 함(Fabric 이중 초기화).

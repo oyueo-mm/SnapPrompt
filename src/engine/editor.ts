@@ -57,6 +57,8 @@ export interface EditorState {
   canUndo: boolean;
   canRedo: boolean;
   hasMeasurements: boolean;
+  /** bumps on every content change; used to tell whether the clipboard is stale */
+  revision: number;
 }
 
 export type Toast = { text: string; kind?: 'ok' | 'warn' | 'error'; actions?: { label: string; run: () => void }[] };
@@ -104,6 +106,7 @@ export class Editor {
       canUndo: false,
       canRedo: false,
       hasMeasurements: false,
+      revision: 0,
     };
     this.bind();
     this.setTool(tool);
@@ -566,7 +569,7 @@ export class Editor {
 
   /** typing: update live, coalesce into one undo step */
   editInstruction(id: string, text: string) {
-    this.set({ instructions: this.state.instructions.map((i) => (i.id === id ? { ...i, text } : i)) });
+    this.set({ instructions: this.state.instructions.map((i) => (i.id === id ? { ...i, text } : i)), revision: this.state.revision + 1 });
     this.commitSoon();
   }
 
@@ -668,8 +671,9 @@ export class Editor {
         return t && i.text.startsWith('측정: ') && !i.text.includes('\n') && i.text !== t ? { ...i, text: t } : i;
       });
     if (all !== this.state.instructions) this.set({ instructions: all });
-    this.history.push(this.snapshot(), (a, b) => a.objects === b.objects && a.instructions === b.instructions && a.imageId === b.imageId);
+    const changed = this.history.push(this.snapshot(), (a, b) => a.objects === b.objects && a.instructions === b.instructions && a.imageId === b.imageId);
     this.set({
+      revision: changed ? this.state.revision + 1 : this.state.revision,
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
       hasMeasurements: flatten(this.canvas.getObjects()).some((o) => o.role === 'measure'),
@@ -706,6 +710,7 @@ export class Editor {
     }
     if (resetHistory) this.history.reset(this.snapshot());
     this.set({
+      revision: this.state.revision + 1,
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
       hasMeasurements: flatten(this.canvas.getObjects()).some((o) => o.role === 'measure'),

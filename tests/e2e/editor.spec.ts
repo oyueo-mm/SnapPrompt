@@ -188,3 +188,84 @@ test('every tool creates an editable object without errors', async ({ page }) =>
   await expect(page.locator('.toast')).toContainText('#');
   expect(errors).toEqual([]);
 });
+
+test('target auto-selects copy mode, remembers override, marks stale clipboard', async ({ page }) => {
+  test.setTimeout(90_000); // headless Linux image clipboard writes are slow
+  const target = page.getByTestId('target');
+  const mode = page.getByTestId('mode');
+  await expect(target).toHaveValue('claude');
+  await expect(mode).toHaveValue('both');
+  await target.selectOption('chatgpt');
+  await expect(mode).toHaveValue('composite');
+  await mode.selectOption('sequence');
+  await target.selectOption('claude');
+  await expect(mode).toHaveValue('both');
+  await target.selectOption('chatgpt');
+  await expect(mode).toHaveValue('sequence');
+  await page.reload();
+  await expect(page.getByTestId('target')).toHaveValue('chatgpt');
+  await expect(page.getByTestId('mode')).toHaveValue('sequence');
+
+  // copy → "복사됨"; edit → "다시 복사"
+  await dropImage(page, 900, 600);
+  await page.getByTestId('target').selectOption('claude');
+  await page.keyboard.press('r');
+  await drag(page, [100, 100], [300, 250]);
+  await page.keyboard.type('테스트');
+  const btn = page.getByTestId('copy-all');
+  await btn.click();
+  await expect(btn).toHaveText(/복사됨/, { timeout: 20_000 });
+  await page.getByTestId('instruction').locator('textarea').fill('테스트 수정');
+  await expect(btn).toHaveText(/다시 복사/);
+});
+
+test('composite keeps original image pixels and fits long Korean instructions', async ({ page }) => {
+  await dropImage(page, 1600, 1000);
+  await page.keyboard.press('r');
+  await drag(page, [100, 100], [400, 300]);
+  const long = '긴 지시문 줄바꿈 검증: ' + '버튼과 입력창 사이 간격을 16px로 맞추고 글꼴 크기를 키워 주세요. '.repeat(8);
+  await page.keyboard.type(long);
+  await page.locator('.upper-canvas').click({ position: { x: 3, y: 3 } });
+  await page.getByRole('button', { name: '지시 추가' }).click();
+  await page.keyboard.type('두 번째 지시\n둘째 줄');
+  await page.locator('button[title=메뉴]').click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByText('지시문 포함 PNG 저장').click()]);
+  const buf = (await (await dl.createReadStream()).toArray()).map((c) => Buffer.from(c));
+  const b64 = Buffer.concat(buf).toString('base64');
+  const r = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + b64;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const x = c.getContext('2d')!;
+    x.drawImage(img, 0, 0);
+    const full = (window as any).snapprompt.renderFull() as HTMLCanvasElement;
+    const f = full.getContext('2d')!;
+    let diff = 0;
+    for (const [px, py] of [[5, 5], [800, 500], [1599, 999], [250, 200], [1234, 777]]) {
+      const a = x.getImageData(px, py, 1, 1).data;
+      const b = f.getImageData(px, py, 1, 1).data;
+      diff += Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    }
+    // text panel: find lowest non-white row → content must end before the bottom edge
+    const panel = x.getImageData(0, 1000, c.width, c.height - 1000).data;
+    let lastInk = 0;
+    let rightmost = 0;
+    for (let y = 0; y < c.height - 1000; y++)
+      for (let xx = 0; xx < c.width; xx++) {
+        const i = (y * c.width + xx) * 4;
+        if (panel[i] < 200) {
+          lastInk = y;
+          if (xx > rightmost) rightmost = xx;
+        }
+      }
+    return { w: c.width, h: c.height, diff, panelH: c.height - 1000, lastInk, rightmost };
+  }, b64);
+  expect(r.w).toBe(1600);
+  expect(r.diff).toBe(0);
+  expect(r.panelH).toBeGreaterThan(200); // long text wrapped into several lines, not shrunk
+  expect(r.lastInk).toBeLessThan(r.panelH - 5); // nothing cut off at the bottom
+  expect(r.rightmost).toBeLessThan(1600 - 10); // nothing cut off at the right
+});
