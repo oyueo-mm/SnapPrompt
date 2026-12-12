@@ -25,7 +25,7 @@
   2. 영역 선택 오버레이, 단축키 변경, 다중 모니터 선택
   3. 단일 인스턴스, 시작 시 자동 실행(선택)
   4. 자동 업데이트·코드 서명(유료 인증서 또는 Microsoft Store) — 사용자 승인 필요
-- [ ] 피드백 템플릿(자주 쓰는 지시 문구) → OCR(Tesseract.js fast, 지연 로딩) 스파이크 → 이미지 내 텍스트 선택 (`research/ocr-templates.md`)
+- [ ] OCR(Tesseract.js fast, 지연 로딩) 스파이크 → 이미지 내 텍스트 선택 (`research/ocr-templates.md`)
 - [ ] AgentDock postMessage 핸드오프 (`AGENTDOCK.md` 3단계)
 - [ ] 흐름 연결: 캡처→편집→AI 전달→완료 확인(새 캡처를 다음 이미지로)→전후 비교
 - [ ] 대용량(8K+) 이미지 메모리·성능 측정

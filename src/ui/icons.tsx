@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 const P: Record<string, ReactNode> = {
   open: <path d="M3 6.5V17a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5a1 1 0 0 0-1-1h-6L8.5 5H4a1 1 0 0 0-1 1.5z" />,
   select: <path d="M5 3l11 6.5-5 1.2L8.8 16z" />,
+  crop: <path d="M6 2.5V14h11.5M2.5 6H14v11.5" />,
   rect: <rect x="3.5" y="5" width="13" height="10" />,
   ellipse: <ellipse cx="10" cy="10" rx="7" ry="5.5" />,
   arrow: <path d="M4 16L15 5M8.5 5H15v6.5" />,

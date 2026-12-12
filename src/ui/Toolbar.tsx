@@ -7,6 +7,7 @@ import { Icon } from './icons';
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'select', label: '선택', key: 'V' },
+  { id: 'crop', label: '자르기 (Enter 적용)', key: 'C' },
   { id: 'rect', label: '영역', key: 'R' },
   { id: 'ellipse', label: '원', key: 'O' },
   { id: 'arrow', label: '화살표', key: 'A' },
@@ -20,7 +21,7 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'measure', label: '측정', key: 'D' },
   { id: 'eyedropper', label: '색상 추출', key: 'I' },
 ];
-const GROUPS = [['select'], ['rect', 'ellipse', 'arrow', 'line', 'pen', 'text', 'highlight'], ['redact', 'mosaic', 'blur'], ['measure', 'eyedropper']];
+const GROUPS = [['select', 'crop'], ['rect', 'ellipse', 'arrow', 'line', 'pen', 'text', 'highlight'], ['redact', 'mosaic', 'blur'], ['measure', 'eyedropper']];
 const COLORS = ['#e5484d', '#f76b15', '#ffc53d', '#30a46c', '#0090ff', '#8e4ec6', '#111418', '#ffffff'];
 const WIDTHS = [2, 4, 6, 10];
 
@@ -128,6 +129,18 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
         <Icon name="numbered" />
       </button>
 
+      {state.tool === 'crop' && (
+        <span className="props" aria-label="자르기">
+          <span className="sep" />
+          <span className="muted crop-size">{state.crop ? `${state.crop.w}×${state.crop.h}` : '드래그해 영역 선택'}</span>
+          <button className="txtbtn" disabled={!state.crop} onClick={() => void ed.applyCrop()} data-testid="crop-apply">
+            적용 (Enter)
+          </button>
+          <button className="txtbtn" onClick={() => ed.setTool('select')}>
+            취소 (Esc)
+          </button>
+        </span>
+      )}
       {sel && (
         <span className="props" aria-label="선택 개체 속성">
           <span className="sep" />

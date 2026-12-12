@@ -16,6 +16,7 @@ import {
 } from 'fabric';
 import { History } from '../core/history';
 import { lines, snapBox } from '../core/snap';
+import { dragRect, intersects, type IRect } from '../core/crop';
 import { formatMeasurement, move, numberMap, prune, uid } from '../core/instructions';
 import type { Instruction, Style, Tool } from '../core/types';
 import { drawBadges, flatten } from './badges';
@@ -87,6 +88,8 @@ export interface EditorState {
   numberOffset: number;
   /** bumps on every content change; used to tell whether the clipboard is stale */
   revision: number;
+  /** pending crop rectangle (image px) while the crop tool is active */
+  crop: IRect | null;
 }
 
 export type Toast = { text: string; kind?: 'ok' | 'warn' | 'error'; actions?: { label: string; run: () => void }[] };
@@ -110,6 +113,7 @@ export class Editor {
   private exporting = false;
   private pixelCache: { id: string; ctx: CanvasRenderingContext2D } | null = null;
   private guides: { gx: number | null; gy: number | null } | null = null;
+  private cropDrag: Point | null = null;
   onToast: (t: Toast) => void = () => {};
   onCommit: () => void = () => {};
   /** called after a numbered object is created so the UI can focus its instruction */
@@ -141,6 +145,7 @@ export class Editor {
       pages: [],
       pageIndex: 0,
       numberOffset: 0,
+      crop: null,
     };
     this.bind();
     this.setTool(tool);
@@ -175,6 +180,7 @@ export class Editor {
         vpt: c.viewportTransform as TMat2D,
       });
       if (this.guides && !this.exporting) this.drawGuides(ctx, img.width, img.height);
+      if (this.state.tool === 'crop' && !this.exporting) this.drawCrop(ctx, img.width, img.height);
     });
     c.on('object:moving', ({ target, e }) => this.snap(target, e as MouseEvent));
     c.on('mouse:down', (e) => this.onDown(e));
@@ -253,6 +259,60 @@ export class Editor {
     ctx.restore();
   }
 
+  // ---------- crop ----------
+  private drawCrop(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    const v = this.canvas.viewportTransform;
+    const r = this.state.crop;
+    const X = (x: number) => x * v[0] + v[4];
+    const Y = (y: number) => y * v[3] + v[5];
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.rect(X(0), Y(0), w * v[0], h * v[3]);
+    if (r) ctx.rect(X(r.x + r.w), Y(r.y), -r.w * v[0], r.h * v[3]); // hole (opposite winding)
+    ctx.fill('evenodd');
+    if (r) {
+      ctx.strokeStyle = '#fff';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(X(r.x)) + 0.5, Math.round(Y(r.y)) + 0.5, Math.round(r.w * v[0]), Math.round(r.h * v[3]));
+      ctx.setLineDash([]);
+      ctx.font = '12px ui-monospace, monospace';
+      const label = `${r.w}×${r.h}`;
+      const tw = ctx.measureText(label).width + 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(X(r.x), Y(r.y) - 18, tw, 18);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(label, X(r.x) + 4, Y(r.y) - 5);
+    }
+    ctx.restore();
+  }
+
+  /** Crop the current screenshot to the pending rectangle. Original pixels, annotations kept in place. */
+  async applyCrop(rect: IRect | null = this.state.crop) {
+    const img = this.currentImage;
+    if (!img || !rect || rect.w < 1 || rect.h < 1) return;
+    if (rect.x === 0 && rect.y === 0 && rect.w === img.width && rect.h === img.height) return this.setTool('select');
+    const c = document.createElement('canvas');
+    c.width = rect.w;
+    c.height = rect.h;
+    c.getContext('2d')!.drawImage(img.el, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+    const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('자르기 실패'))), 'image/png'));
+    const rec = await this.decode(blob);
+    this.canvas.discardActiveObject();
+    const outside = this.canvas.getObjects().filter((o) => !intersects(rect, o.getBoundingRect()));
+    this.canvas.remove(...outside);
+    for (const o of this.canvas.getObjects()) {
+      o.set({ left: o.left - rect.x, top: o.top - rect.y });
+      o.setCoords();
+    }
+    this.applyImage(rec.id);
+    this.setTool('select');
+    this.fit();
+    this.commit();
+    return { removed: outside.length };
+  }
+
   private onDown(e: TPointerEventInfo) {
     const ev = e.e as MouseEvent;
     if (this.spaceDown || ev.button === 1) {
@@ -264,6 +324,11 @@ export class Editor {
     const p = e.scenePoint;
     const tool = this.state.tool;
     if (tool === 'eyedropper') return this.pickColor(p);
+    if (tool === 'crop') {
+      this.cropDrag = p;
+      this.set({ crop: null });
+      return;
+    }
     if (tool === 'text') {
       if (e.target instanceof IText) return;
       const img = this.currentImage;
@@ -294,6 +359,13 @@ export class Editor {
       const now = new Point(ev.clientX, ev.clientY);
       this.canvas.relativePan(now.subtract(this.panning.last));
       this.panning.last = now;
+      return;
+    }
+    if (this.cropDrag) {
+      const img = this.currentImage!;
+      const p = e.scenePoint;
+      this.set({ crop: dragRect(this.cropDrag.x, this.cropDrag.y, p.x, p.y, img.width, img.height) });
+      this.canvas.requestRenderAll();
       return;
     }
     if (!this.drawing) return;
@@ -330,6 +402,13 @@ export class Editor {
     if (this.panning) {
       this.panning = null;
       this.canvas.setCursor(this.spaceDown ? 'grab' : 'default');
+      return;
+    }
+    if (this.cropDrag) {
+      this.cropDrag = null;
+      const r = this.state.crop;
+      if (r && (r.w < 4 || r.h < 4)) this.set({ crop: null });
+      this.canvas.requestRenderAll();
       return;
     }
     if (!this.drawing) return;
@@ -428,7 +507,7 @@ export class Editor {
     c.skipTargetFind = tool !== 'select' && tool !== 'text';
     c.defaultCursor = this.cursorFor(tool);
     c.requestRenderAll();
-    this.set({ tool });
+    this.set({ tool, crop: tool === 'crop' ? this.state.crop : null });
   }
 
   setStyle(patch: Partial<Style>) {
