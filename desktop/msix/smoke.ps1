@@ -1,6 +1,6 @@
 # CI-only smoke test on a disposable runner: trust the throwaway cert, install the MSIX, launch it,
 # then check the process stays up from the package location and owns the global hotkey.
-param([Parameter(Mandatory)][string]$Msix)
+param([Parameter(Mandatory)][string]$Msix, [string]$ShotDir = (Join-Path (Split-Path $Msix) 'shots'))
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'smoke.ps1 changes machine trust; run it only on a disposable CI runner' }
 
@@ -29,6 +29,43 @@ $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
 if ($ok) { [W.Hk]::UnregisterHotKey([IntPtr]::Zero, 0x5350) | Out-Null; throw 'global hotkey not held by the packaged app' }
 if ($err -ne 1409) { throw "unexpected RegisterHotKey error $err" }
 Write-Output 'global hotkey Ctrl+Shift+2 held by packaged app'
+
+# Visual + functional checks. Screenshots go to $ShotDir for a human/Claude to look at.
+New-Item -ItemType Directory -Force -Path $ShotDir | Out-Null
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+function Shot([string]$name) {
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $bmp.Save((Join-Path $ShotDir "$name.png")); $g.Dispose(); $bmp.Dispose()
+}
+Add-Type -Namespace W -Name Kb -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
+function Chord([byte[]]$keys) {
+  foreach ($k in $keys) { [W.Kb]::keybd_event($k, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+  [array]::Reverse($keys); foreach ($k in $keys) { [W.Kb]::keybd_event($k, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+}
+Shot '1-launched'
+Chord @(0x11, 0x10, 0x32)           # Ctrl+Shift+2 → capture → editor with crop tool
+Start-Sleep -Seconds 4
+Shot '2-after-hotkey'
+Chord @(0x0D)                       # Enter → apply crop
+Start-Sleep -Seconds 1
+Set-Clipboard -Value 'before'
+Chord @(0x11, 0x0D)                 # Ctrl+Enter → copy all
+Start-Sleep -Seconds 3
+Shot '3-after-copy'
+$img = Get-Clipboard -Format Image
+$txt = Get-Clipboard -Raw
+if ($img) { Write-Output "clipboard image $($img.Width)x$($img.Height)" }
+elseif ($txt -and $txt -ne 'before') { Write-Output "clipboard text: $($txt.Substring(0, [math]::Min(60, $txt.Length)))" }
+else { Write-Output '::warning::clipboard unchanged after Ctrl+Enter (see screenshots)' }
+
+# Tray: the notification area is UI Automation-visible; look for our tooltip text.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+$tray = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) |
+  Where-Object { $_.Current.Name -like '*SnapPrompt*' } | Select-Object -First 1
+if ($tray) { Write-Output "tray icon found: $($tray.Current.Name)" } else { Write-Output '::warning::tray icon not found via UI Automation (may be in overflow; see screenshots)' }
 
 Stop-Process -Id $proc.Id
 Remove-AppxPackage -Package $pkg.PackageFullName

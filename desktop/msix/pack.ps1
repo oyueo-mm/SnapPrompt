@@ -4,9 +4,7 @@
 param(
   [string]$Exe = "$PSScriptRoot\..\src-tauri\target\release\snapprompt-desktop.exe",
   [string]$OutDir = "$PSScriptRoot\..\src-tauri\target\msix",
-  [string]$IdentityName = $(if ($env:MSIX_IDENTITY_NAME) { $env:MSIX_IDENTITY_NAME } else { 'SnapPrompt.Dev' }),
-  [string]$Publisher = $(if ($env:MSIX_PUBLISHER) { $env:MSIX_PUBLISHER } else { 'CN=SnapPrompt Dev' }),
-  [string]$PublisherDisplayName = $(if ($env:MSIX_PUBLISHER_DISPLAY_NAME) { $env:MSIX_PUBLISHER_DISPLAY_NAME } else { 'oyueo-mm' }),
+  [string]$StoreConfig = "$PSScriptRoot\store.json",
   [switch]$DevSign
 )
 $ErrorActionPreference = 'Stop'
@@ -19,6 +17,8 @@ function Find-SdkTool([string]$name) {
 }
 
 if (-not (Test-Path $Exe)) { throw "exe not found: $Exe (run the Tauri build first)" }
+$store = Get-Content $StoreConfig -Raw | ConvertFrom-Json
+$Publisher = $store.publisher
 $conf = Get-Content "$PSScriptRoot\..\src-tauri\tauri.conf.json" -Raw | ConvertFrom-Json
 $v = [version]$conf.version
 $version = "$($v.Major).$($v.Minor).$([math]::Max($v.Build,0)).0"   # Store requires revision 0
@@ -30,13 +30,14 @@ $exeName = Split-Path $Exe -Leaf
 Copy-Item $Exe "$layout\$exeName"
 Copy-Item "$PSScriptRoot\Assets\*.png" "$layout\Assets\"
 (Get-Content "$PSScriptRoot\AppxManifest.xml" -Raw -Encoding UTF8).
-  Replace('__IDENTITY_NAME__', $IdentityName).
+  Replace('__DISPLAY_NAME__', [Security.SecurityElement]::Escape($store.displayName)).
+  Replace('__IDENTITY_NAME__', $store.identityName).
   Replace('__PUBLISHER__', [Security.SecurityElement]::Escape($Publisher)).
-  Replace('__PUBLISHER_DISPLAY_NAME__', [Security.SecurityElement]::Escape($PublisherDisplayName)).
+  Replace('__PUBLISHER_DISPLAY_NAME__', [Security.SecurityElement]::Escape($store.publisherDisplayName)).
   Replace('__VERSION__', $version).
   Replace('__EXECUTABLE__', $exeName) | Set-Content "$layout\AppxManifest.xml" -Encoding UTF8
 
-$msix = Join-Path $OutDir "SnapPrompt_${version}_x64.msix"
+$msix = Join-Path $OutDir "SnapPromptStudio_${version}_x64.msix"
 & (Find-SdkTool 'makeappx.exe') pack /o /h SHA256 /d $layout /p $msix
 if ($LASTEXITCODE -ne 0) { throw "makeappx failed ($LASTEXITCODE)" }
 
