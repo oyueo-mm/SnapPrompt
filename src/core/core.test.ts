@@ -158,3 +158,36 @@ describe('templates', () => {
     expect(applyTemplate('끝났다. ', '정렬')).toBe('끝났다. 정렬');
   });
 });
+
+import { AGENTDOCK_ORIGIN, checkLimits, parseLink, readAck } from './agentdock';
+describe('agentdock hand-off', () => {
+  const p = (q: string) => parseLink(new URLSearchParams(q));
+  it('accepts only the exact extension origin and a project token', () => {
+    expect(p(`project=p-ab12cd34&return=${AGENTDOCK_ORIGIN}`)).toEqual({ project: 'p-ab12cd34', returnOrigin: AGENTDOCK_ORIGIN });
+    expect(p(`project=p-ab12cd34&return=${AGENTDOCK_ORIGIN}/`)).toBeNull();
+    expect(p('project=p-ab12cd34&return=chrome-extension://otherid')).toBeNull();
+    expect(p(`project=my-app&return=${AGENTDOCK_ORIGIN}`)).toBeNull();
+    expect(p(`project=p-AB12CD34&return=${AGENTDOCK_ORIGIN}`)).toBeNull();
+    expect(p('project=p-ab12cd34')).toBeNull();
+  });
+  it('reports every limit, never silently passes', () => {
+    const MB = 1048576;
+    expect(checkLimits('1. x', [{ size: MB }])).toEqual([]);
+    expect(checkLimits('  ', [])).toHaveLength(1);
+    expect(checkLimits('a'.repeat(20_001), [])[0]).toContain('20,000');
+    expect(checkLimits('x', Array(21).fill({ size: 1 }))[0]).toContain('21장');
+    const big = checkLimits('x', [{ size: 11 * MB }, { size: 5 * MB }]);
+    expect(big[0]).toContain('이미지 1');
+    const total = checkLimits('x', Array(6).fill({ size: 9 * MB }));
+    expect(total.join()).toContain('합계');
+    expect(checkLimits('x', [{ size: 9 * MB }], { size: 11 * MB })[0]).toContain('합성');
+  });
+  it('acks must come from the opener, the extension origin and match the id', () => {
+    const ack = { type: 'snapprompt/ack', version: 1, id: 'm1', ok: true };
+    expect(readAck(ack, AGENTDOCK_ORIGIN, true, 'm1')?.ok).toBe(true);
+    expect(readAck(ack, AGENTDOCK_ORIGIN, false, 'm1')).toBeNull();
+    expect(readAck(ack, 'https://evil.example', true, 'm1')).toBeNull();
+    expect(readAck(ack, AGENTDOCK_ORIGIN, true, 'm2')).toBeNull();
+    expect(readAck({ ...ack, ok: false, reason: 'unknown-project' }, AGENTDOCK_ORIGIN, true, 'm1')?.reason).toBe('unknown-project');
+  });
+});

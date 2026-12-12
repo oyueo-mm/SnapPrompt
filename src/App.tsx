@@ -4,6 +4,8 @@ import type { Style, Tool } from './core/types';
 import { Editor, type Toast } from './engine/editor';
 import { describeSaveError, idbGet, idbSet, prefs, requestPersist } from './storage/db';
 import { copy, exportProject } from './ui/actions';
+import { parseLink } from './core/agentdock';
+import { opener, sendToAgentDock } from './ui/agentdock';
 import { BottomBar } from './ui/BottomBar';
 import { Help } from './ui/Help';
 import { Panel } from './ui/Panel';
@@ -37,6 +39,10 @@ export default function App() {
     fromLink(normalize(prefs.get(copyKey, null) ?? prefs.get('copy', null)), new URLSearchParams(location.search)),
   );
   const copyMode = resolveMode(copyPrefs);
+  // AgentDock hand-off: only when the exact AgentDock origin opened this window for a project token
+  const [adLink] = useState(() => (opener() ? parseLink(new URLSearchParams(location.search)) : null));
+  const [adBusy, setAdBusy] = useState(false);
+  const [adSentRev, setAdSentRev] = useState<number | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [copiedRev, setCopiedRev] = useState<number | null>(null);
   const [theme, setTheme] = useState<Theme>(() => prefs.get('theme', 'system'));
@@ -205,12 +211,49 @@ export default function App() {
     );
   }, [ed, clipWatch, loadFile, showToast]);
 
+  const sendAgentDock = useCallback(
+    async (force = false) => {
+      if (!ed || !adLink || adBusy) return;
+      const rev = ed.getState().revision;
+      if (!force && adSentRev === rev) {
+        showToast({ text: '이 내용은 이미 AgentDock에 보냈습니다', actions: [{ label: '다시 보내기', run: () => void sendAgentDock(true) }] });
+        return;
+      }
+      setAdBusy(true);
+      showToast({ text: 'AgentDock으로 보내는 중…' });
+      try {
+        const r = await sendToAgentDock(ed, adLink, copyPrefs.target, copyMode);
+        if (r.kind === 'acked') {
+          setAdSentRev(rev);
+          showToast({ text: 'AgentDock 대기열에 추가됨 — AI에 자동 전송하지 않습니다', kind: 'ok' });
+        } else if (r.kind === 'no-ack') {
+          showToast({
+            text: 'AgentDock 확인 응답이 없습니다. 패널에 "대기열에 추가" 안내가 보이는지 확인하세요 (확인 응답을 보내지 않는 버전일 수 있음)',
+            kind: 'warn',
+            actions: [{ label: '대신 복사', run: () => void copyAllRef.current() }],
+          });
+        } else if (r.kind === 'refused') {
+          showToast({ text: `AgentDock이 받지 않았습니다: ${r.text}`, kind: 'error' });
+        } else {
+          showToast({ text: r.text, kind: 'error' });
+        }
+      } catch (err) {
+        showToast({ text: `보내기 실패: ${(err as Error).message}`, kind: 'error' });
+      } finally {
+        setAdBusy(false);
+      }
+    },
+    [ed, adLink, adBusy, adSentRev, copyPrefs.target, copyMode, showToast],
+  );
+  const copyAllRef = useRef<() => Promise<void>>(async () => {});
+
   const copyAll = useCallback(async () => {
     if (!ed) return;
     const rev = ed.getState().revision;
     setCopiedRev(null);
     if (await copy(ed, copyMode, showToast)) setCopiedRev(rev);
   }, [ed, copyMode, showToast]);
+  copyAllRef.current = copyAll;
 
   // paste / drop
   useEffect(() => {
@@ -390,6 +433,15 @@ export default function App() {
           copied={copiedRev === null ? null : copiedRev === state.revision ? 'fresh' : 'stale'}
           toast={showToast}
           saveError={saveError}
+          agentDock={
+            adLink
+              ? {
+                  project: adLink.project,
+                  state: adBusy ? 'busy' : adSentRev === null ? 'idle' : adSentRev === state.revision ? 'sent' : 'stale',
+                  onSend: () => void sendAgentDock(),
+                }
+              : null
+          }
         />
       )}
       {toast && (

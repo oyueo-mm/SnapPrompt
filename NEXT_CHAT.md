@@ -2,7 +2,7 @@
 
 **상태 (2026-12-12):** Phase 1 배포, Phase 2·3 일부. 배포: https://oyueo-mm.github.io/SnapPrompt/ · 요구사항 대비 `docs/REQUIREMENTS.md`
 
-**최근:** 자르기 도구(C), 지시 문구 템플릿, 데스크톱 캡처 후 자르기 자동 진입. 설치·서명(MSIX)은 별도 스레드 담당 — 패키징 파일은 건드리지 말 것.
+**최근:** AgentDock으로 보내기(v1, ACK 제안, `src/core/agentdock.ts`·`src/ui/agentdock.ts`), 자르기·문구 템플릿. 설치·서명(MSIX)은 별도 스레드 담당.
 
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 
