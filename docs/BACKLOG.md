@@ -21,9 +21,9 @@
 - [ ] AgentDock 연동 규격 (사용자 제어 전송)
 - [ ] PWA 실설치 검증(Windows Chrome/Edge) 후 share_target 추가
 - [ ] Windows 트레이 앱(Tauri v2) 단계:
-  1. `desktop/` 스캐폴드 + GitHub Actions Windows 빌드(미서명 설치 파일, 무료) — 편집기는 배포 사이트 그대로 탑재
-  2. 트레이 상주 + 전역 단축키(기본 Ctrl+Shift+2, 변경 가능) → 모니터 캡처 → 영역 선택 오버레이
-  3. 캡처를 클립보드 없이 편집기에 직접 전달(새 이미지로 추가)
+  1. ~~스캐폴드·Windows 빌드·트레이·Ctrl+Shift+2 전체 모니터 캡처·직접 전달~~ (구현, 실기기 미검증)
+  2. 영역 선택 오버레이, 단축키 변경, 다중 모니터 선택
+  3. 단일 인스턴스, 시작 시 자동 실행(선택)
   4. 자동 업데이트·코드 서명(유료 인증서 또는 Microsoft Store) — 사용자 승인 필요
 - [ ] 피드백 템플릿(자주 쓰는 지시 문구) → OCR(Tesseract.js fast, 지연 로딩) 스파이크 → 이미지 내 텍스트 선택 (`research/ocr-templates.md`)
 - [ ] AgentDock postMessage 핸드오프 (`AGENTDOCK.md` 3단계)

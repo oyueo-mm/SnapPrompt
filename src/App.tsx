@@ -11,6 +11,7 @@ import { PageStrip } from './ui/PageStrip';
 import { Compare } from './ui/Compare';
 import { onLaunchFiles } from './pwa/launch';
 import { watchClipboardOnFocus } from './pwa/clipboardWatch';
+import { captureNow, isDesktop, onDesktopCapture } from './pwa/desktop';
 import { Toolbar } from './ui/Toolbar';
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -179,6 +180,14 @@ export default function App() {
       })();
     });
   }, [ed, loadFile]);
+  // desktop app (tray + global shortcut): captures go straight in, no clipboard involved
+  useEffect(() => {
+    if (!ed) return;
+    return onDesktopCapture(
+      (png) => void loadFile(png),
+      (msg) => showToast({ text: `캡처 실패: ${msg}`, kind: 'error' }),
+    );
+  }, [ed, loadFile, showToast]);
   useEffect(() => {
     if (!ed || !clipWatch) return;
     return watchClipboardOnFocus(
@@ -341,6 +350,14 @@ export default function App() {
               <div>
                 <kbd>Ctrl</kbd>+<kbd>V</kbd> 스크린샷 붙여넣기
               </div>
+              {isDesktop() && (
+                <div>
+                  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd>{' '}
+                  <button className="link" onClick={captureNow}>
+                    화면 캡처
+                  </button>
+                </div>
+              )}
               <div className="muted">
                 또는 이미지를 끌어다 놓거나{' '}
                 <button className="link" onClick={() => document.getElementById('file-input')?.click()}>
