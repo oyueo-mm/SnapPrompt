@@ -46,10 +46,10 @@
 | 배포본 팝업 → opener로 v1 메시지 (테스트 이미지 1600×900·1200×800, 지시 2개, ChatGPT 대상) | Claude in Chrome, 가짜 opener 탭 | 대상 origin `chrome-extension://nhpk…`, project·target·markdown, 원본 크기 PNG 2장 + 합성 전달 |
 | ACK 없는 AgentDock(v0.7.0 현재)에서 성공 표시 안 함 | 같은 하니스 | 5초 후 "확인 응답 없음" 경고 + "대신 복사", 버튼은 미전송 상태 유지 |
 | AgentDock v0.7.0 `acceptResult`가 SnapPrompt 메시지를 수락 / 잘못된 프로젝트·origin·버전 거부 | node로 AgentDock 코드 직접 실행 | 수락(이미지 2·합성) / unknown-project·origin·format 거부 |
-| 실제 SnapPrompt 빌드 ↔ 실제 AgentDock 확장(headless Chrome, 가상 claude.ai, 테스트 이미지 2장): 0.7.1 = "대기열에 추가됨"·대기열 1건·이미지 복사 버튼 2개·잘못된 프로젝트 거부 안내·패널 닫힘 차단 / 0.7.0 = "확인 응답 없음" 경고·성공 표시 없음·대기열 1건 | `npm run compat:agentdock` (2026-12-12) | 통과 |
+| 실제 SnapPrompt 빌드 ↔ 실제 AgentDock 확장(headless Chrome, 가상 claude.ai, 테스트 이미지 2장): 0.8.0(PR #17 빌드) = "대기열에 추가됨"·대기열 1건·이미지 2장 함께 저장·잘못된 프로젝트 거부 안내·패널 닫힘 차단 / 0.7.0 = "확인 응답 없음" 경고·성공 표시 없음·대기열 1건 | `npm run compat:agentdock` (2026-12-12) | 통과 |
 
 ## 미검증
-- AgentDock 실제 사이드 패널 왕복(대기열 추가 확인): Claude in Chrome은 `chrome-extension://` 페이지를 조작할 수 없어 사용자 확인 필요. AgentDock 0.7.1 설치 후 "대기열에 추가됨" 표시 확인
+- AgentDock 실제 사이드 패널 왕복(대기열 추가 확인): Claude in Chrome은 `chrome-extension://` 페이지를 조작할 수 없어 사용자 확인 필요. AgentDock 0.8.0 설치 후 "대기열에 추가됨" 표시 확인
 - Codex 웹: chatgpt.com/codex가 소개 페이지로 열리고 사용하려면 저장소 연결 등 계정 설정이 필요해 시험하지 않음 → 기본값 '합성 이미지' 유지(미검증)
 - PWA: 설치 조건(매니페스트·아이콘 192/512·maskable·standalone·서비스 워커 제어·launchQueue)은 배포본에서 확인. 실제 설치 버튼 클릭(브라우저 승인 화면), 탐색기에서 "SnapPrompt로 열기", 창 복귀 시 클립보드 가져오기(권한 프롬프트)
 - 데스크톱 앱(Windows): 설치(미서명 경고), 트레이 표시, Ctrl+Shift+2 캡처가 편집기에 추가되는지, 고DPI·다중 모니터, 창 닫기 후 트레이 상주. CI에서는 Windows 빌드 성공만 확인

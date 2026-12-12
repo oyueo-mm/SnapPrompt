@@ -40,7 +40,7 @@ opener.postMessage({
 ```
 보내기 전 검사(수신 측이 조용히 자르거나 버리는 조건을 먼저 막음, 해상도는 절대 줄이지 않음): 지시문 비어 있음, 20,000자 초과, 이미지 20장 초과, 장당 10MiB 초과, 이미지+합성 합계 50MiB 초과 → 이유를 표시하고 보내지 않음.
 
-### 확인 응답 `snapprompt/ack` v1 (AgentDock 0.7.1부터 구현)
+### 확인 응답 `snapprompt/ack` v1 (AgentDock 0.8.0부터, AgentDock PR #17)
 AgentDock은 대기열 추가가 **끝난 뒤** 보낸 창에 응답:
 ```ts
 (ev.source as Window).postMessage(
@@ -56,9 +56,9 @@ SnapPrompt는 `ev.source === window.opener`, `ev.origin`이 확장 origin, `id` 
 - 같은 순간 두 번 클릭해도 한 번만 보냄.
 - opener 닫힘 → 보내지 않고 안내.
 
-AgentDock 0.7.1: 대기열 저장이 끝난 뒤에만 `ok:true`, 거부·저장 실패는 이유와 함께 응답. 한도 초과·PNG 아님은 일부만 받지 않고 전체 거부(0.7.0은 조용히 자름). `id`가 없는 메시지는 이전처럼 받고 응답하지 않음.
+AgentDock 0.8.0: 이미지·대기열 저장을 다시 읽어 확인한 뒤에만 `ok:true`, 거부·저장 실패는 이유와 함께 응답(저장 실패 시 되돌림). 한도 초과·PNG 아님은 전체 거부(0.7.0은 조용히 자름). 같은 id는 한 번만 저장. `id`가 없는 메시지는 이전처럼 받고 응답하지 않음.
 
-호환성(실제 빌드끼리 교차 확인, `npm run compat:agentdock`): SnapPrompt 현재 ↔ AgentDock 0.7.1 = 성공 표시·대기열 1건·잘못된 프로젝트 거부 표시 / ↔ AgentDock 0.7.0 = "확인 응답 없음" 경고(성공 표시 안 함)·대기열 1건.
+호환성(실제 빌드끼리 교차 확인, `npm run compat:agentdock`): SnapPrompt 현재 ↔ AgentDock 0.8.0 = 성공 표시·대기열 1건·잘못된 프로젝트 거부 표시 / ↔ AgentDock 0.7.0 = "확인 응답 없음" 경고(성공 표시 안 함)·대기열 1건.
 
 ## 미정
 - 실제 사이드 패널에서 사용자 확인(Claude in Chrome은 확장 페이지 조작 불가)

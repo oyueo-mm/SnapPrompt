@@ -2,7 +2,7 @@
 // extension, in headless Chrome. Nothing is contacted on the network: claude.ai is AgentDock's synthetic
 // fixture page and oyueo-mm.github.io/SnapPrompt/ is served from ./dist. Test image and text only.
 //   npm run build && AGENTDOCK_DIR=../agentdock EXPECT=ack node scripts/agentdock-compat.mjs
-// EXPECT=ack  → AgentDock ≥0.7.1 (sends snapprompt/ack): success, duplicate-free queue, wrong project refused
+// EXPECT=ack  → AgentDock ≥0.8.0 (sends snapprompt/ack): success, duplicate-free queue, wrong project refused
 // EXPECT=none → AgentDock 0.7.0 (no ACK): SnapPrompt must warn, never claim success; draft still queued
 import { chromium } from 'playwright';
 import { mkdtemp, readFile } from 'node:fs/promises';
@@ -101,9 +101,12 @@ await step(`AgentDock ${version}: real SnapPrompt send → project queue`, async
   assert.equal(q.length, 1);
   assert.equal(q[0].targetKey, 'claude-code-web:/code/project/chan_fakeA');
   assert.match(q[0].text, /\[이미지 1\][\s\S]*1\. 호환성 테스트 지시 A[\s\S]*\[이미지 2\][\s\S]*2\. 호환성 테스트 지시 B/);
-  // images reach the panel at original size (memory only)
-  await panel.waitForSelector('#snapBox:not([hidden]) #snapImages button');
-  assert.equal(await panel.locator('#snapImages button').count(), 2, 'two image copy buttons');
+  // images reach AgentDock: ≥0.8.0 stores them with the queue item (local IndexedDB), 0.7.0 keeps them in panel memory
+  if (q[0].images !== undefined) assert.equal(q[0].images, 2, 'two images stored with the item');
+  else {
+    await panel.waitForSelector('#snapBox:not([hidden]) #snapImages button');
+    assert.equal(await panel.locator('#snapImages button').count(), 2, 'two image copy buttons');
+  }
   await sp.close();
 });
 
