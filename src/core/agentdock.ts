@@ -62,4 +62,5 @@ export const REASONS: Record<string, string> = {
   'unknown-project': '이 창을 연 프로젝트와 다릅니다',
   empty: '지시문이 비어 있습니다',
   'too-large': '크기 한도를 넘었습니다',
+  storage: 'AgentDock 대기열에 저장하지 못했습니다',
 };
