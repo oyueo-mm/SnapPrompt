@@ -6,6 +6,10 @@ updates:
     open-pull-requests-limit: 5
     groups:
       dev: { dependency-type: development }
+    ignore:
+      # typescript-eslint supports TS < 6.1 only (see docs/DECISIONS.md)
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
