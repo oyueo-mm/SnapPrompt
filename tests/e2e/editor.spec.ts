@@ -488,3 +488,32 @@ test('smart guides snap to image edge; numeric position/size and font size', asy
   });
   expect(size).toBe(64);
 });
+
+test('sequence copy steps through each screenshot then the text', async ({ page }) => {
+  test.setTimeout(90_000);
+  await dropImage(page, 800, 500);
+  await page.keyboard.press('r');
+  await drag(page, [100, 100], [300, 250]);
+  await page.keyboard.type('첫째');
+  await dropImage(page, 1000, 600);
+  await page.getByTestId('mode').selectOption('sequence');
+  const btn = page.getByTestId('copy-all');
+  const clip = () =>
+    page.evaluate(async () => {
+      const it = (await navigator.clipboard.read())[0];
+      if (it.types.includes('image/png')) {
+        const b = await createImageBitmap(await it.getType('image/png'));
+        return `${b.width}x${b.height}`;
+      }
+      return await (await it.getType('text/plain')).text();
+    });
+  await btn.click();
+  await expect(page.locator('.toast')).toContainText('1/3', { timeout: 20_000 });
+  expect(await clip()).toBe('800x500');
+  await btn.click();
+  await expect(page.locator('.toast')).toContainText('2/3', { timeout: 20_000 });
+  expect(await clip()).toBe('1000x600');
+  await btn.click();
+  await expect(page.locator('.toast')).toContainText('3/3', { timeout: 20_000 });
+  expect(await clip()).toContain('1. 첫째');
+});

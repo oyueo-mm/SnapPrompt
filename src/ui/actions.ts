@@ -46,7 +46,10 @@ const fallbacks = (ed: Editor, toast: (t: Toast) => void): Toast['actions'] => [
 /** Must be invoked directly from a click/keydown handler (clipboard needs the user gesture). */
 export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void): Promise<boolean> {
   const text = promptText(ed);
-  const pages = ed.allPages().filter((p) => p.image);
+  const pages = ed
+    .allPages()
+    .map((p, index) => ({ ...p, index }))
+    .filter((p) => p.image);
   const hasImage = pages.length > 0;
   const warn = (t: string) => {
     toast({ text: t, kind: 'warn' });
@@ -74,8 +77,7 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
     clearTimeout(seqTimer);
     seqTimer = setTimeout(() => (seqStep = 0), 120_000);
     if (step < pages.length) {
-      const idx = ed.allPages().indexOf(pages[step]);
-      parts = { png: ed.renderPage(idx).then((c) => (c ? toBlob(c) : Promise.reject(new Error('렌더링 실패')))) };
+      parts = { png: ed.renderPage(pages[step].index).then((c) => (c ? toBlob(c) : Promise.reject(new Error('렌더링 실패')))) };
       label = `${step + 1}/${steps} 이미지${many ? ` ${step + 1}` : ''} 복사됨 — 붙여넣은 뒤 다시 누르세요`;
     } else {
       parts = { text };
