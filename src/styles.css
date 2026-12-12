@@ -127,3 +127,5 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .help > div { background: var(--bar); border: 1px solid var(--line); padding: 14px 16px; max-width: 560px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
 .help td { padding: 3px 10px 3px 0; vertical-align: top; }
 .help p { margin: 10px 0 0; font-size: 12px; }
+.primary.fresh { background: #30a46c; }
+.primary.stale { background: #f76b15; }

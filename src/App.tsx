@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { CopyMode, Style, Tool } from './core/types';
+import { type CopyPrefs, normalize, resolveMode } from './core/targets';
+import type { Style, Tool } from './core/types';
 import { Editor, type Toast } from './engine/editor';
 import { idbGet, idbSet, prefs } from './storage/db';
 import { copy } from './ui/actions';
@@ -24,7 +25,14 @@ export default function App() {
   const stageEl = useRef<HTMLDivElement>(null);
   const [ed, setEd] = useState<Editor | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [copyMode, setCopyMode] = useState<CopyMode>(() => prefs.get('copyMode', 'both'));
+  const [copyPrefs, setCopyPrefs] = useState<CopyPrefs>(() => {
+    const saved = normalize(prefs.get('copy', null));
+    // AgentDock / deep link: ?target=chatgpt (see docs/AGENTDOCK.md)
+    const t = new URLSearchParams(location.search).get('target');
+    return t ? normalize({ ...saved, target: t }) : saved;
+  });
+  const copyMode = resolveMode(copyPrefs);
+  const [copiedRev, setCopiedRev] = useState<number | null>(null);
   const [theme, setTheme] = useState<Theme>(() => prefs.get('theme', 'system'));
   const [help, setHelp] = useState(false);
   const [panelOpen, setPanelOpen] = useState(() => prefs.get('panelOpen', true));
@@ -76,7 +84,7 @@ export default function App() {
   useEffect(() => {
     if (state) prefs.set('style', state.style);
   }, [state?.style]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => prefs.set('copyMode', copyMode), [copyMode]);
+  useEffect(() => prefs.set('copy', copyPrefs), [copyPrefs]);
   useEffect(() => prefs.set('panelOpen', panelOpen), [panelOpen]);
   useEffect(() => prefs.set('panelW', panelW), [panelW]);
   useEffect(() => {
@@ -95,6 +103,13 @@ export default function App() {
     },
     [ed, showToast],
   );
+
+  const copyAll = useCallback(async () => {
+    if (!ed) return;
+    const rev = ed.getState().revision;
+    setCopiedRev(null);
+    if (await copy(ed, copyMode, showToast)) setCopiedRev(rev);
+  }, [ed, copyMode, showToast]);
 
   // paste / drop
   useEffect(() => {
@@ -136,7 +151,7 @@ export default function App() {
       const k = e.key.toLowerCase();
       if (mod && e.key === 'Enter') {
         e.preventDefault();
-        void copy(ed, copyMode, showToast);
+        void copyAll();
         return;
       }
       if (isTyping(e.target)) return;
@@ -210,7 +225,7 @@ export default function App() {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [ed, copyMode, showToast]);
+  }, [ed, copyAll]);
 
   return (
     <div className="app">
@@ -246,7 +261,17 @@ export default function App() {
         </div>
         {ed && state && panelOpen && <Panel ed={ed} state={state} width={panelW} setWidth={setPanelW} focusReq={focusIns} />}
       </div>
-      {ed && state && <BottomBar ed={ed} state={state} mode={copyMode} setMode={setCopyMode} toast={showToast} />}
+      {ed && state && (
+        <BottomBar
+          ed={ed}
+          state={state}
+          prefs={copyPrefs}
+          setPrefs={setCopyPrefs}
+          onCopy={() => void copyAll()}
+          copied={copiedRev === null ? null : copiedRev === state.revision ? 'fresh' : 'stale'}
+          toast={showToast}
+        />
+      )}
       {toast && (
         <div className={`toast ${toast.kind ?? ''}`} role="status">
           <span>{toast.text}</span>

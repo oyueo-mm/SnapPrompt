@@ -64,3 +64,21 @@ describe('layout', () => {
     expect(compositeLayout(200, 100, () => 10).width).toBe(560);
   });
 });
+
+import { normalize, resolveMode, setMode } from './targets';
+
+describe('copy targets', () => {
+  it('auto defaults per target, overrides remembered per target', () => {
+    let p = normalize(null);
+    expect(p.target).toBe('claude');
+    expect(resolveMode(p)).toBe('both');
+    p = { ...p, target: 'chatgpt' };
+    expect(resolveMode(p)).toBe('composite');
+    p = setMode(p, 'sequence');
+    expect(resolveMode(p)).toBe('sequence');
+    expect(resolveMode({ ...p, target: 'claude' })).toBe('both');
+    p = setMode(p, 'composite'); // back to default → override cleared
+    expect(p.overrides.chatgpt).toBeUndefined();
+    expect(normalize({ target: 'bogus', overrides: 3 })).toEqual({ target: 'claude', overrides: {} });
+  });
+});
