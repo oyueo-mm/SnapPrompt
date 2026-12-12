@@ -5,8 +5,8 @@ import { download, writeClipboard } from '../export/clipboard';
 import { composite, toBlob } from '../export/composite';
 
 export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
-  { id: 'both', label: '이미지+텍스트', hint: '한 번의 붙여넣기로 이미지와 지시문 (대상 서비스 지원 여부 확인 필요)' },
-  { id: 'composite', label: '합성 이미지', hint: '지시문을 이미지 아래에 그려 넣은 한 장의 이미지' },
+  { id: 'both', label: '이미지+텍스트', hint: 'claude.ai: 한 번에 둘 다 붙음. ChatGPT: 텍스트만 붙음 → 합성 이미지 또는 연속 복사 사용' },
+  { id: 'composite', label: '합성 이미지', hint: '지시문을 이미지 아래에 그려 넣은 한 장의 이미지 (ChatGPT에 권장)' },
   { id: 'sequence', label: '연속 복사', hint: '1회: 이미지, 붙여넣은 뒤 2회: 텍스트' },
   { id: 'image', label: '이미지만', hint: '주석이 그려진 이미지' },
   { id: 'text', label: '텍스트만', hint: '번호별 Markdown 지시문' },
