@@ -12,6 +12,8 @@ export type SendResult =
   | { kind: 'blocked'; text: string };
 
 const ACK_TIMEOUT = 5000;
+/** keep listening a while longer so a slow ACK still flips the UI to sent */
+const LATE_ACK_WINDOW = 30_000;
 
 /** The AgentDock panel that opened us, if it is still there. */
 export const opener = (): Window | null => {
@@ -23,7 +25,13 @@ export const opener = (): Window | null => {
  * Builds snapprompt/result v1 at original resolution and posts it to the opener (exact origin only),
  * then waits for snapprompt/ack. Success is only reported when AgentDock acknowledges.
  */
-export async function sendToAgentDock(ed: Editor, link: Link, target: AdTarget, mode: CopyMode): Promise<SendResult> {
+export async function sendToAgentDock(
+  ed: Editor,
+  link: Link,
+  target: AdTarget,
+  mode: CopyMode,
+  onLateAck?: () => void,
+): Promise<SendResult> {
   const win = opener();
   if (!win) return { kind: 'blocked', text: 'AgentDock 패널이 닫혀 있어 보낼 수 없습니다. AgentDock에서 SnapPrompt를 다시 열거나 복사를 사용하세요' };
   const markdown = promptText(ed);
@@ -49,17 +57,29 @@ export async function sendToAgentDock(ed: Editor, link: Link, target: AdTarget, 
 
   const id = crypto.randomUUID();
   const ack = new Promise<SendResult>((resolve) => {
-    const done = (r: SendResult) => {
-      clearTimeout(timer);
+    let settled = false;
+    const finish = () => {
+      clearTimeout(late);
       window.removeEventListener('message', onMsg);
-      resolve(r);
     };
     const onMsg = (ev: MessageEvent) => {
       const a = readAck(ev.data, ev.origin, ev.source === window.opener, id);
       if (!a) return;
-      done(a.ok ? { kind: 'acked' } : { kind: 'refused', text: REASONS[a.reason ?? ''] ?? a.reason ?? '알 수 없는 이유' });
+      finish();
+      if (settled) {
+        // arrived after we reported "no ACK": correct the UI
+        if (a.ok) onLateAck?.();
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      resolve(a.ok ? { kind: 'acked' } : { kind: 'refused', text: REASONS[a.reason ?? ''] ?? a.reason ?? '알 수 없는 이유' });
     };
-    const timer = setTimeout(() => done({ kind: 'no-ack' }), ACK_TIMEOUT);
+    const timer = setTimeout(() => {
+      settled = true;
+      resolve({ kind: 'no-ack' });
+    }, ACK_TIMEOUT);
+    const late = setTimeout(finish, LATE_ACK_WINDOW);
     window.addEventListener('message', onMsg);
   });
   // targetOrigin is the exact extension origin: if the opener is anything else, the browser drops it.

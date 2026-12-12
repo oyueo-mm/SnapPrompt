@@ -43,6 +43,8 @@ export default function App() {
   const [adLink] = useState(() => (opener() ? parseLink(new URLSearchParams(location.search)) : null));
   const [adBusy, setAdBusy] = useState(false);
   const [adSentRev, setAdSentRev] = useState<number | null>(null);
+  const adInFlight = useRef(false); // synchronous guard: two clicks in one tick must not post twice
+  const adUnconfirmedRev = useRef<number | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [copiedRev, setCopiedRev] = useState<number | null>(null);
   const [theme, setTheme] = useState<Theme>(() => prefs.get('theme', 'system'));
@@ -213,20 +215,34 @@ export default function App() {
 
   const sendAgentDock = useCallback(
     async (force = false) => {
-      if (!ed || !adLink || adBusy) return;
+      if (!ed || !adLink || adInFlight.current) return;
       const rev = ed.getState().revision;
-      if (!force && adSentRev === rev) {
-        showToast({ text: '이 내용은 이미 AgentDock에 보냈습니다', actions: [{ label: '다시 보내기', run: () => void sendAgentDock(true) }] });
+      if (!force && (adSentRev === rev || adUnconfirmedRev.current === rev)) {
+        const unsure = adSentRev !== rev;
+        showToast({
+          text: unsure
+            ? '이 내용은 이미 보냈지만 확인 응답이 없었습니다. 다시 보내면 AgentDock 대기열에 중복될 수 있습니다'
+            : '이 내용은 이미 AgentDock에 보냈습니다',
+          kind: unsure ? 'warn' : undefined,
+          actions: [{ label: '다시 보내기', run: () => void sendAgentDock(true) }],
+        });
         return;
       }
+      adInFlight.current = true;
       setAdBusy(true);
       showToast({ text: 'AgentDock으로 보내는 중…' });
       try {
-        const r = await sendToAgentDock(ed, adLink, copyPrefs.target, copyMode);
+        const r = await sendToAgentDock(ed, adLink, copyPrefs.target, copyMode, () => {
+          setAdSentRev(rev);
+          adUnconfirmedRev.current = null;
+          showToast({ text: 'AgentDock이 늦게 확인했습니다 — 대기열에 추가됨', kind: 'ok' });
+        });
+        adUnconfirmedRev.current = null;
         if (r.kind === 'acked') {
           setAdSentRev(rev);
           showToast({ text: 'AgentDock 대기열에 추가됨 — AI에 자동 전송하지 않습니다', kind: 'ok' });
         } else if (r.kind === 'no-ack') {
+          adUnconfirmedRev.current = rev;
           showToast({
             text: 'AgentDock 확인 응답이 없습니다. 패널에 "대기열에 추가" 안내가 보이는지 확인하세요 (확인 응답을 보내지 않는 버전일 수 있음)',
             kind: 'warn',
@@ -240,10 +256,11 @@ export default function App() {
       } catch (err) {
         showToast({ text: `보내기 실패: ${(err as Error).message}`, kind: 'error' });
       } finally {
+        adInFlight.current = false;
         setAdBusy(false);
       }
     },
-    [ed, adLink, adBusy, adSentRev, copyPrefs.target, copyMode, showToast],
+    [ed, adLink, adSentRev, copyPrefs.target, copyMode, showToast],
   );
   const copyAllRef = useRef<() => Promise<void>>(async () => {});
 

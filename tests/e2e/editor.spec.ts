@@ -594,7 +594,7 @@ test('feedback templates insert, save and persist', async ({ page }) => {
 const AD = 'chrome-extension://nhpklcbloldfeobacdhhokdiokoolfce';
 
 /** The test page plays the AgentDock panel: it opens SnapPrompt, records postMessage calls and answers with an ACK. */
-async function openFromAgentDock(page: Page, query: string, ack: 'ok' | 'none' | string = 'ok') {
+async function openFromAgentDock(page: Page, query: string, ack: 'ok' | 'none' | 'late' | string = 'ok') {
   await page.evaluate(
     ([ack, AD]) => {
       const w = window as any;
@@ -613,9 +613,10 @@ async function openFromAgentDock(page: Page, query: string, ack: 'ok' | 'none' |
         if (ack === 'none') return;
         setTimeout(() => {
           const pop = w.__popup as Window & typeof globalThis;
-          const msg = { type: 'snapprompt/ack', version: 1, id: data.id, ok: ack === 'ok', reason: ack === 'ok' ? undefined : ack };
+          const ok = ack === 'ok' || ack === 'late';
+          const msg = { type: 'snapprompt/ack', version: 1, id: data.id, ok, reason: ok ? undefined : ack };
           pop.dispatchEvent(new pop.MessageEvent('message', { data: msg, origin: AD, source: window }));
-        }, 50);
+        }, ack === 'late' ? 6500 : 50);
       };
     },
     [ack, AD],
@@ -656,6 +657,32 @@ test('AgentDock: send with ACK, original images, duplicate click guarded', async
   // same content again → asks instead of sending a duplicate
   await btn.click();
   await expect(pop.locator('.toast')).toContainText('이미 AgentDock에 보냈습니다');
+  expect(await page.evaluate(() => (window as any).__got.length)).toBe(1);
+  // two clicks in the same tick after an edit → one message
+  await pop.keyboard.press('r');
+  await drag(pop, [400, 300], [600, 450]);
+  await pop.keyboard.type('둘째 지시');
+  await pop.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  await pop.evaluate(() => {
+    const b = document.querySelector('[data-testid=send-agentdock]') as HTMLButtonElement;
+    b.click();
+    b.click();
+  });
+  await expect(pop.locator('.toast')).toContainText('대기열에 추가됨', { timeout: 20_000 });
+  expect(await page.evaluate(() => (window as any).__got.length)).toBe(2);
+});
+
+test('AgentDock: late ACK flips to sent; resend after no ACK warns about duplicates', async ({ page }) => {
+  test.setTimeout(60_000);
+  const pop = await openFromAgentDock(page, `target=claude&project=p-ab12cd34&return=${AD}`, 'late');
+  await annotate(pop, '늦은 확인');
+  const btn = pop.getByTestId('send-agentdock');
+  await btn.click();
+  await expect(pop.locator('.toast')).toContainText('확인 응답이 없습니다', { timeout: 20_000 });
+  await btn.click(); // before the late ACK arrives
+  await expect(pop.locator('.toast')).toContainText('중복될 수 있습니다');
+  await expect(pop.locator('.toast')).toContainText('늦게 확인했습니다', { timeout: 10_000 });
+  await expect(btn).toHaveText('AgentDock에 보냄');
   expect(await page.evaluate(() => (window as any).__got.length)).toBe(1);
 });
 
