@@ -15,7 +15,7 @@
 | 전후 비교 | 🟡 | 슬라이더·겹쳐보기·차이 강조. 실제 화면 비교 사용 미검증 |
 | PWA 설치·파일로 열기·창 복귀 시 클립보드 가져오기 | 🟡 | 설치·권한 흐름은 실기기 미검증 |
 | Windows 트레이 앱(전역 단축키) | 🟡 | 1단계 구현(`desktop/`), 영역 선택·서명은 ⏳ |
-| AgentDock 연동 | 🟡 | `?target=`·`?mode=`·`?project=` 구현, postMessage 핸드오프 ⏳ |
+| AgentDock 연동 | 🟡 | `?target=`·`?mode=`·`?project=`, "AgentDock으로 보내기"(v1 + ACK 제안) 구현 |
 | 피드백 템플릿 | ✅ | 패널 "문구" — 삽입·저장·삭제, 로컬 저장 |
 | 자르기 | ✅ | C → 드래그 → Enter. 데스크톱 캡처 직후 자동 진입 |
 | OCR·이미지 내 텍스트 선택 | ⏳ | `research/ocr-templates.md` |

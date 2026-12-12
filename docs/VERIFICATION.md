@@ -21,6 +21,7 @@
 | 딥링크 target·mode·project 처리, 잘못된 값 무시 | 단위 | 통과 |
 | 자르기: 원본 픽셀 일치, 표시 위치 이동, 영역 밖 표시·지시 제거, 실행 취소 | E2E | 통과 |
 | 지시 문구 템플릿: 삽입·저장·새로고침 후 유지 | E2E | 통과 |
+| AgentDock 보내기: 정확한 origin·토큰·opener일 때만 버튼, v1 메시지·원본 해상도 PNG·합성, ACK 성공/거부/무응답, 중복 클릭, 한도 초과 차단, 패널 닫힘 | E2E (가짜 AgentDock 창) | 통과 |
 
 ## 실제 서비스 붙여넣기 (Claude in Chrome, Windows Chrome, 2026-12-12, 배포본)
 | 복사 방식 / 클립보드 구성 | claude.ai 웹 | ChatGPT 웹 |
@@ -39,9 +40,16 @@
 
 결론: Claude는 기본 방식으로 한 번에 전달 가능. ChatGPT는 텍스트가 같이 있으면 이미지를 버리므로 **합성 이미지** 또는 **연속 복사** 사용.
 
+### AgentDock 연동 (2026-12-12, 배포본 #24)
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| 배포본 팝업 → opener로 v1 메시지 (테스트 이미지 1600×900·1200×800, 지시 2개, ChatGPT 대상) | Claude in Chrome, 가짜 opener 탭 | 대상 origin `chrome-extension://nhpk…`, project·target·markdown, 원본 크기 PNG 2장 + 합성 전달 |
+| ACK 없는 AgentDock(v0.7.0 현재)에서 성공 표시 안 함 | 같은 하니스 | 5초 후 "확인 응답 없음" 경고 + "대신 복사", 버튼은 미전송 상태 유지 |
+| AgentDock v0.7.0 `acceptResult`가 SnapPrompt 메시지를 수락 / 잘못된 프로젝트·origin·버전 거부 | node로 AgentDock 코드 직접 실행 | 수락(이미지 2·합성) / unknown-project·origin·format 거부 |
+
 ## 미검증
+- AgentDock 실제 사이드 패널 왕복(대기열 추가 확인): Claude in Chrome은 `chrome-extension://` 페이지를 조작할 수 없어 사용자 확인 필요. ACK는 AgentDock 쪽 구현 전까지 "확인 응답 없음"으로 표시됨
 - Codex 웹: chatgpt.com/codex가 소개 페이지로 열리고 사용하려면 저장소 연결 등 계정 설정이 필요해 시험하지 않음 → 기본값 '합성 이미지' 유지(미검증)
-- 여러 이미지 복사를 Claude·ChatGPT에 실제 붙여넣기 (세로 결합 이미지)
 - PWA: 설치 조건(매니페스트·아이콘 192/512·maskable·standalone·서비스 워커 제어·launchQueue)은 배포본에서 확인. 실제 설치 버튼 클릭(브라우저 승인 화면), 탐색기에서 "SnapPrompt로 열기", 창 복귀 시 클립보드 가져오기(권한 프롬프트)
 - 데스크톱 앱(Windows): 설치(미서명 경고), 트레이 표시, Ctrl+Shift+2 캡처가 편집기에 추가되는지, 고DPI·다중 모니터, 창 닫기 후 트레이 상주. CI에서는 Windows 빌드 성공만 확인
 - 데스크톱 MSIX: CI(Windows 러너, 1024×768)에서 설치·실행·단축키·캡처·클립보드·트레이·WACK 통과. 실기기 미검증: Store 설치본의 Smart App Control 통과, 고DPI·다중 모니터, 사용자 PC 단축키 충돌

@@ -15,9 +15,11 @@ interface Props {
   toast: (t: Toast) => void;
   /** autosave failure reason, shown until a save succeeds */
   saveError?: string | null;
+  /** shown only when opened by AgentDock for a project */
+  agentDock?: { project: string; state: 'idle' | 'busy' | 'sent' | 'stale'; onSend: () => void } | null;
 }
 
-export function BottomBar({ ed, state, prefs, setPrefs, onCopy, copied, toast, saveError }: Props) {
+export function BottomBar({ ed, state, prefs, setPrefs, onCopy, copied, toast, saveError, agentDock }: Props) {
   const empty = !state.image && state.instructions.length === 0 && !state.pages.some((p) => p.imageId || p.count > 0);
   const mode = resolveMode(prefs);
   const auto = defaultMode(prefs.target);
@@ -79,6 +81,17 @@ export function BottomBar({ ed, state, prefs, setPrefs, onCopy, copied, toast, s
           </option>
         ))}
       </select>
+      {agentDock && (
+        <button
+          className={`send-ad ${agentDock.state}`}
+          disabled={empty || agentDock.state === 'busy'}
+          title={`이 창을 연 AgentDock 프로젝트(${agentDock.project}) 대기열에 지시문과 원본 해상도 이미지를 보냅니다. AI에 자동 전송하지 않습니다`}
+          onClick={agentDock.onSend}
+          data-testid="send-agentdock"
+        >
+          {agentDock.state === 'busy' ? '보내는 중…' : agentDock.state === 'sent' ? 'AgentDock에 보냄' : 'AgentDock으로 보내기'}
+        </button>
+      )}
       <button
         className={`primary ${copied ?? ''}`}
         disabled={empty}
