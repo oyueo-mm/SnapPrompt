@@ -75,7 +75,13 @@ export function BottomBar({ ed, state, prefs, setPrefs, onCopy, copied, toast }:
       <button
         className={`primary ${copied ?? ''}`}
         disabled={empty}
-        title={copied === 'stale' ? '복사 후 내용이 바뀌었습니다. 다시 복사하세요 (Ctrl+Enter)' : '전체 복사 (Ctrl+Enter)'}
+        title={
+          copied === 'stale'
+            ? '이 앱에서 마지막으로 복사한 뒤 편집 내용이 바뀌었습니다. 시스템 클립보드의 실제 내용은 확인하지 않습니다 (Ctrl+Enter)'
+            : copied === 'fresh'
+              ? '현재 편집 내용을 이 앱에서 복사했습니다. 이후 다른 앱에서 복사했다면 클립보드는 바뀌었을 수 있습니다'
+              : '전체 복사 (Ctrl+Enter)'
+        }
         onClick={onCopy}
         data-testid="copy-all"
       >

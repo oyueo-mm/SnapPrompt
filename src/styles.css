@@ -129,3 +129,17 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .help p { margin: 10px 0 0; font-size: 12px; }
 .primary.fresh { background: #30a46c; }
 .primary.stale { background: #f76b15; }
+
+/* screenshot strip */
+.pagestrip { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 76px; padding: 4px 0; background: var(--bar); border-right: 1px solid var(--line); overflow-y: auto; }
+.pagestrip ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pagestrip li { position: relative; }
+.pagestrip .thumb { display: grid; place-items: center; position: relative; width: 64px; height: 48px; padding: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--stage); overflow: hidden; }
+.pagestrip .thumb img { max-width: 100%; max-height: 100%; }
+.pagestrip li.on .thumb { outline: 2px solid var(--accent); outline-offset: 0; }
+.pagestrip .idx, .pagestrip .cnt { position: absolute; font: 10px/1 ui-monospace, monospace; padding: 2px 3px; background: rgba(0,0,0,.6); color: #fff; }
+.pagestrip .idx { left: 0; top: 0; }
+.pagestrip .cnt { right: 0; bottom: 0; background: var(--accent); }
+.pagestrip .rm { position: absolute; right: -2px; top: -2px; width: 16px; height: 16px; background: var(--bar); border: 1px solid var(--line); border-radius: 50%; display: none; }
+.pagestrip li:hover .rm, .pagestrip li.on .rm { display: grid; }
+.pagestrip .txt { width: auto; padding: 0 6px; font-size: 12px; }

@@ -4,10 +4,10 @@ export const uid = (): string =>
   (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 12);
 
 /** objectId -> display number (1-based). Derived from instruction order so reordering never breaks links. */
-export function numberMap(list: Instruction[]): Map<string, number> {
+export function numberMap(list: Instruction[], offset = 0): Map<string, number> {
   const m = new Map<string, number>();
   list.forEach((ins, i) => {
-    if (ins.objectId) m.set(ins.objectId, i + 1);
+    if (ins.objectId) m.set(ins.objectId, offset + i + 1);
   });
   return m;
 }
@@ -38,19 +38,34 @@ export interface PromptOptions {
 }
 
 export function toMarkdown(list: Instruction[], opts: PromptOptions): string {
-  if (list.length === 0) return '';
+  return toMarkdownPages([list], opts);
+}
+
+/** Numbers continue across screenshots so they match the badges drawn on each image. */
+export function toMarkdownPages(groups: Instruction[][], opts: PromptOptions): string {
+  const total = groups.reduce((n, g) => n + g.length, 0);
+  if (total === 0) return '';
   const lines: string[] = [];
   lines.push(
-    opts.imageCount > 0
-      ? '첨부한 스크린샷에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.'
-      : '아래 지시대로 수정해 주세요.',
+    opts.imageCount > 1
+      ? `첨부한 스크린샷 ${opts.imageCount}장에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.`
+      : opts.imageCount > 0
+        ? '첨부한 스크린샷에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.'
+        : '아래 지시대로 수정해 주세요.',
   );
-  lines.push('');
-  list.forEach((ins, i) => {
-    const text = ins.text.trim() || '(이미지의 표시 참고)';
-    const [first, ...rest] = text.split(/\r?\n/);
-    lines.push(`${i + 1}. ${first}`);
-    for (const r of rest) lines.push(`   ${r}`);
+  let n = 0;
+  groups.forEach((list, gi) => {
+    if (opts.imageCount > 1 && list.length) {
+      lines.push('');
+      lines.push(`[이미지 ${gi + 1}]`);
+    } else if (gi === 0 || list.length) lines.push('');
+    list.forEach((ins) => {
+      n++;
+      const text = ins.text.trim() || '(이미지의 표시 참고)';
+      const [first, ...rest] = text.split(/\r?\n/);
+      lines.push(`${n}. ${first}`);
+      for (const r of rest) lines.push(`   ${r}`);
+    });
   });
   if (opts.hasMeasurements) {
     lines.push('');

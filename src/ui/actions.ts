@@ -1,23 +1,39 @@
-import { toMarkdown } from '../core/instructions';
+import { toMarkdownPages } from '../core/instructions';
 import type { CopyMode } from '../core/types';
 import type { Editor, Toast } from '../engine/editor';
 import { download, writeClipboard } from '../export/clipboard';
-import { composite, toBlob } from '../export/composite';
+import { composite, stack, toBlob } from '../export/composite';
 
 export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
   { id: 'both', label: '이미지+텍스트', hint: '한 번의 붙여넣기로 이미지와 지시문 (ChatGPT는 텍스트만 받음)' },
   { id: 'composite', label: '합성 이미지', hint: '지시문을 이미지 아래에 그려 넣은 한 장의 이미지' },
-  { id: 'sequence', label: '연속 복사', hint: '1회: 이미지, 붙여넣은 뒤 2회: 텍스트' },
+  { id: 'sequence', label: '연속 복사', hint: '누를 때마다 이미지(여러 장이면 한 장씩) → 지시문 순서로 복사' },
   { id: 'image', label: '이미지만', hint: '주석이 그려진 이미지' },
   { id: 'text', label: '텍스트만', hint: '번호별 Markdown 지시문' },
 ];
 
 export function promptText(ed: Editor) {
-  const s = ed.getState();
-  return toMarkdown(s.instructions, { imageCount: s.image ? 1 : 0, hasMeasurements: s.hasMeasurements });
+  const pages = ed.allPages();
+  const imageCount = pages.filter((p) => p.image).length;
+  return toMarkdownPages(
+    pages.map((p) => p.page.instructions),
+    { imageCount, hasMeasurements: ed.getState().hasMeasurements },
+  );
 }
 
-let seqNext: 'image' | 'text' = 'image';
+const allInstructions = (ed: Editor) => ed.allPages().flatMap((p) => p.page.instructions);
+
+/** Annotated screenshots at original resolution, stacked when there are several. */
+async function imageBlob(ed: Editor, withText: boolean): Promise<Blob> {
+  const pages = await ed.renderAllPages();
+  if (!pages.length) throw new Error('이미지가 없습니다');
+  const img = stack(pages);
+  const ins = allInstructions(ed);
+  return toBlob(withText && ins.length ? composite(img, ins) : img);
+}
+
+/** Sequence state: step through each screenshot, then the text. Resets after 2 minutes. */
+let seqStep = 0;
 let seqTimer: ReturnType<typeof setTimeout> | undefined;
 
 const fallbacks = (ed: Editor, toast: (t: Toast) => void): Toast['actions'] => [
@@ -29,47 +45,46 @@ const fallbacks = (ed: Editor, toast: (t: Toast) => void): Toast['actions'] => [
 /** Must be invoked directly from a click/keydown handler (clipboard needs the user gesture). */
 export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void): Promise<boolean> {
   const text = promptText(ed);
-  const full = ed.getState().image ? ed.renderFull() : null;
-  if (!full && !text) {
-    toast({ text: '복사할 이미지나 지시사항이 없습니다', kind: 'warn' });
+  const pages = ed.allPages().filter((p) => p.image);
+  const hasImage = pages.length > 0;
+  const warn = (t: string) => {
+    toast({ text: t, kind: 'warn' });
     return false;
-  }
+  };
+  if (!hasImage && !text) return warn('복사할 이미지나 지시사항이 없습니다');
+  const many = pages.length > 1;
 
   let parts: { png?: Promise<Blob>; text?: string };
   let label: string;
   if (mode === 'sequence') {
-    if (seqNext === 'text' && text) {
-      parts = { text };
-      label = '② 텍스트 복사됨 — 이어서 붙여넣으세요';
-      seqNext = 'image';
+    const steps = pages.length + (text ? 1 : 0);
+    const step = seqStep % Math.max(1, steps);
+    clearTimeout(seqTimer);
+    seqTimer = setTimeout(() => (seqStep = 0), 120_000);
+    if (step < pages.length) {
+      const idx = ed.allPages().indexOf(pages[step]);
+      parts = { png: ed.renderPage(idx).then((c) => (c ? toBlob(c) : Promise.reject(new Error('렌더링 실패')))) };
+      label = `${step + 1}/${steps} 이미지${many ? ` ${step + 1}` : ''} 복사됨 — 붙여넣은 뒤 다시 누르세요`;
     } else {
-      parts = full ? { png: toBlob(full) } : { text };
-      label = full && text ? '① 이미지 복사됨 — 붙여넣은 뒤 다시 누르면 텍스트' : '복사됨';
-      seqNext = full && text ? 'text' : 'image';
-      clearTimeout(seqTimer);
-      seqTimer = setTimeout(() => (seqNext = 'image'), 120_000);
+      parts = { text };
+      label = `${steps}/${steps} 지시문 복사됨 — 이어서 붙여넣으세요`;
     }
+    seqStep = step + 1 >= steps ? 0 : step + 1;
+    if (steps === 1) label = '복사됨';
   } else if (mode === 'composite') {
-    if (full) parts = { png: toBlob(text ? composite(full, ed.getState().instructions) : full) };
-    else parts = { text };
-    label = '합성 이미지 복사됨';
+    parts = hasImage ? { png: imageBlob(ed, true) } : { text };
+    label = hasImage ? `합성 이미지 복사됨${many ? ` (${pages.length}장 결합)` : ''}` : '지시문 복사됨';
   } else if (mode === 'image') {
-    if (!full) {
-      toast({ text: '이미지가 없습니다', kind: 'warn' });
-      return false;
-    }
-    parts = { png: toBlob(full) };
-    label = '이미지 복사됨';
+    if (!hasImage) return warn('이미지가 없습니다');
+    parts = { png: imageBlob(ed, false) };
+    label = many ? `이미지 ${pages.length}장을 한 장으로 결합해 복사함` : '이미지 복사됨';
   } else if (mode === 'text') {
-    if (!text) {
-      toast({ text: '지시사항이 없습니다', kind: 'warn' });
-      return false;
-    }
+    if (!text) return warn('지시사항이 없습니다');
     parts = { text };
     label = '지시문 복사됨';
   } else {
-    parts = { png: full ? toBlob(full) : undefined, text: text || undefined };
-    label = full && text ? '이미지+지시문을 클립보드에 기록함' : full ? '이미지 복사됨' : '지시문 복사됨';
+    parts = { png: hasImage ? imageBlob(ed, false) : undefined, text: text || undefined };
+    label = hasImage && text ? `이미지${many ? ` ${pages.length}장(결합)` : ''}+지시문을 클립보드에 기록함` : hasImage ? '이미지 복사됨' : '지시문 복사됨';
   }
 
   const pending = writeClipboard(parts);
@@ -99,10 +114,11 @@ function toPng(el: HTMLImageElement) {
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
 
 export async function savePng(ed: Editor, toast: (t: Toast) => void, withText = false) {
-  const full = ed.renderFull();
-  if (!full) return toast({ text: '이미지가 없습니다', kind: 'warn' });
-  const out = withText && ed.getState().instructions.length ? composite(full, ed.getState().instructions) : full;
-  download(await toBlob(out), `snapprompt-${stamp()}.png`);
+  try {
+    download(await imageBlob(ed, withText), `snapprompt-${stamp()}.png`);
+  } catch (e) {
+    toast({ text: String((e as Error).message), kind: 'warn' });
+  }
 }
 
 // ---------- project file (editable) ----------
@@ -118,17 +134,25 @@ export async function exportProject(ed: Editor) {
   const d = ed.serialize();
   const file = {
     app: 'snapprompt',
-    version: 1,
-    image: d.image ? { id: d.image.id, dataUrl: await blobToDataUrl(d.image.blob) } : null,
-    objects: JSON.parse(d.objects),
-    instructions: d.instructions,
+    version: 2,
+    images: await Promise.all(d.images.map(async (im) => ({ id: im.id, dataUrl: await blobToDataUrl(im.blob) }))),
+    pages: d.pages.map((p) => ({ ...p, objects: JSON.parse(p.objects) })),
+    pageIndex: d.pageIndex,
   };
   download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `snapprompt-${stamp()}.snapprompt.json`);
 }
 
+const fromDataUrl = async (u: string) => (await fetch(u)).blob();
+
 export async function importProject(ed: Editor, f: File) {
   const data = JSON.parse(await f.text());
   if (data?.app !== 'snapprompt') throw new Error('SnapPrompt 프로젝트 파일이 아닙니다');
-  const image = data.image ? { id: data.image.id, blob: await (await fetch(data.image.dataUrl)).blob() } : null;
-  await ed.hydrate({ image, objects: JSON.stringify(data.objects ?? []), instructions: data.instructions ?? [] });
+  if (data.version === 2) {
+    const images = await Promise.all((data.images ?? []).map(async (im: any) => ({ id: im.id, blob: await fromDataUrl(im.dataUrl) })));
+    const pages = (data.pages ?? []).map((p: any) => ({ ...p, objects: JSON.stringify(p.objects ?? []) }));
+    await ed.hydrate({ version: 2, images, pages, pageIndex: data.pageIndex ?? 0 });
+  } else {
+    const image = data.image ? { id: data.image.id, blob: await fromDataUrl(data.image.dataUrl) } : null;
+    await ed.hydrate({ image, objects: JSON.stringify(data.objects ?? []), instructions: data.instructions ?? [] });
+  }
 }

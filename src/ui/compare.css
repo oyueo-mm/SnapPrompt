@@ -1,0 +1,13 @@
+.cmp { position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column; background: var(--stage); color: var(--fg); font-size: 12px; }
+.cmp-bar { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; background: var(--bar); border-bottom: 1px solid var(--line); flex: none; white-space: nowrap; overflow: hidden; }
+.cmp-bar button { height: 22px; padding: 0 8px; border: 1px solid var(--line); background: var(--bar); color: var(--fg); border-radius: 0; font: inherit; cursor: pointer; }
+.cmp-bar button:hover { background: var(--hover); }
+.cmp-bar button.on { background: var(--on); border-color: var(--accent); }
+.cmp-bar input[type=range] { width: 110px; accent-color: var(--accent); }
+.cmp-bar .sp { flex: 1; }
+.cmp-bar .note { color: var(--muted); }
+.cmp-bar .warn { color: var(--danger); }
+.cmp-stage { position: relative; flex: 1; min-height: 0; }
+.cmp-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: ew-resize; }
+.cmp-stage canvas:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.cmp-stage canvas.nocur { cursor: default; }

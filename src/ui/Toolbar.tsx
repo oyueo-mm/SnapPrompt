@@ -26,7 +26,9 @@ const WIDTHS = [2, 4, 6, 10];
 interface Props {
   ed: Editor;
   state: EditorState;
-  onOpen: (f: File) => void;
+  onOpen: (f: File) => void | Promise<unknown>;
+  clipWatch: boolean;
+  setClipWatch: (v: boolean) => void;
   theme: string;
   setTheme: (t: 'system' | 'light' | 'dark') => void;
   onHelp: () => void;
@@ -35,7 +37,7 @@ interface Props {
   toast: (t: Toast) => void;
 }
 
-export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen, togglePanel, toast }: Props) {
+export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen, togglePanel, toast, clipWatch, setClipWatch }: Props) {
   const [menu, setMenu] = useState(false);
   const projInput = useRef<HTMLInputElement>(null);
   const sel = state.selection;
@@ -50,11 +52,14 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
         id="file-input"
         type="file"
         accept="image/*"
+        multiple
         hidden
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onOpen(f);
+          const fs = [...(e.target.files ?? [])];
           e.target.value = '';
+          void (async () => {
+            for (const f of fs) await onOpen(f);
+          })();
         }}
       />
       <button className="ib" title="이미지 열기 (Ctrl+O)" onClick={() => document.getElementById('file-input')?.click()}>
@@ -185,6 +190,14 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
               }}
             >
               새 작업
+            </button>
+            <button
+              role="menuitemcheckbox"
+              aria-checked={clipWatch}
+              title="창으로 돌아올 때 클립보드의 새 스크린샷을 자동으로 추가합니다 (브라우저 권한 필요)"
+              onClick={() => setClipWatch(!clipWatch)}
+            >
+              {clipWatch ? '☑ ' : '☐ '}창 복귀 시 클립보드 이미지 가져오기
             </button>
             <hr />
             {(['system', 'light', 'dark'] as const).map((t) => (
