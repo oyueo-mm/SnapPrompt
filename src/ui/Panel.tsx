@@ -83,7 +83,7 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
                 }}
                 onClick={() => ed.focus(ins.objectId ?? null)}
               >
-                {i + 1}
+                {i + 1 + state.numberOffset}
               </span>
               <textarea
                 ref={(el) => {
@@ -93,7 +93,7 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
                 rows={1}
                 value={ins.text}
                 placeholder={ins.objectId ? '수정할 내용' : '추가 지시 (이미지 표시 없음)'}
-                aria-label={`지시사항 ${i + 1}`}
+                aria-label={`지시사항 ${i + 1 + state.numberOffset}`}
                 onFocus={() => ed.focus(ins.objectId ?? null)}
                 onChange={(e) => ed.editInstruction(ins.id, e.target.value)}
                 onKeyDown={(e) => {
@@ -110,7 +110,7 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
                 }}
                 onBlur={() => ed.commit()}
               />
-              <button className="ib del" title="삭제 (연결된 표시도 삭제)" aria-label={`지시사항 ${i + 1} 삭제`} onClick={() => ed.removeInstruction(ins.id)}>
+              <button className="ib del" title="삭제 (연결된 표시도 삭제)" aria-label={`지시사항 ${i + 1 + state.numberOffset} 삭제`} onClick={() => ed.removeInstruction(ins.id)}>
                 <Icon name="close" size={14} />
               </button>
             </li>

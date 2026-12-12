@@ -269,3 +269,75 @@ test('composite keeps original image pixels and fits long Korean instructions', 
   expect(r.lastInk).toBeLessThan(r.panelH - 5); // nothing cut off at the bottom
   expect(r.rightmost).toBeLessThan(1600 - 10); // nothing cut off at the right
 });
+
+test('multiple screenshots: continuous numbers, per-page export, switch, autosave, undo remove, compare', async ({ page }) => {
+  test.setTimeout(60_000);
+  await dropImage(page, 800, 500);
+  await page.keyboard.press('r');
+  await drag(page, [100, 100], [300, 250]);
+  await page.keyboard.type('첫 화면 수정');
+
+  await dropImage(page, 1000, 600);
+  await expect(page.locator('.toast')).toContainText('이미지 2 추가됨');
+  const strip = page.getByTestId('pagestrip');
+  await expect(strip.locator('li')).toHaveCount(2);
+  await expect(page.getByTestId('instruction')).toHaveCount(0);
+  await page.keyboard.press('r');
+  await drag(page, [200, 200], [400, 400]);
+  await page.keyboard.type('둘째 화면 수정');
+  await expect(page.getByTestId('instruction').locator('.num')).toHaveText('2');
+
+  // text-only copy contains both pages with continuous numbering
+  await page.getByTitle('지시문만 복사').click();
+  await expect(page.locator('.toast')).toBeVisible();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('[이미지 1]');
+  expect(text).toContain('1. 첫 화면 수정');
+  expect(text).toContain('[이미지 2]');
+  expect(text).toContain('2. 둘째 화면 수정');
+
+  // every page renders at its own original resolution
+  const sizes = await page.evaluate(async () =>
+    ((await (window as any).snapprompt.renderAllPages()) as HTMLCanvasElement[]).map((c) => [c.width, c.height]),
+  );
+  expect(sizes).toEqual([[800, 500], [1000, 600]]);
+
+  // switch back
+  await strip.getByRole('button', { name: '이미지 1', exact: true }).click();
+  await expect(page.getByTestId('instruction').locator('textarea')).toHaveValue('첫 화면 수정');
+  await expect(page.getByTestId('instruction').locator('.num')).toHaveText('1');
+
+  // mosaic on page 1 renders identically whether page 1 is live or offscreen
+  await page.keyboard.press('m');
+  await drag(page, [500, 300], [700, 450]);
+  const px = () =>
+    page.evaluate(async () => {
+      const c = (await (window as any).snapprompt.renderPage(0)) as HTMLCanvasElement;
+      return [...c.getContext('2d')!.getImageData(600, 380, 1, 1).data];
+    });
+  const live = await px();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(page.getByTestId('instruction').locator('textarea')).toHaveValue('둘째 화면 수정');
+  expect(await px()).toEqual(live);
+  await page.keyboard.press('Alt+ArrowLeft');
+
+  // autosave restores all pages
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(page.getByTestId('pagestrip').locator('li')).toHaveCount(2);
+  await expect(page.getByTestId('instruction').locator('textarea')).toHaveValue('첫 화면 수정');
+
+  // compare opens and closes with Escape
+  await page.getByTestId('compare').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // remove page 2, then undo
+  await page.getByTestId('pagestrip').locator('li').nth(1).hover();
+  await page.getByRole('button', { name: '이미지 2 제거' }).click();
+  await expect(page.getByTestId('pagestrip').locator('li')).toHaveCount(1);
+  await page.locator('.toast').getByRole('button', { name: '실행 취소' }).click();
+  await expect(page.getByTestId('pagestrip').locator('li')).toHaveCount(2);
+});

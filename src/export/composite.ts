@@ -47,3 +47,24 @@ export function composite(img: HTMLCanvasElement, list: Instruction[]): HTMLCanv
 
 export const toBlob = (c: HTMLCanvasElement) =>
   new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('PNG 인코딩 실패'))), 'image/png'));
+
+/** Stack screenshots vertically at original size (no scaling) with a thin neutral gap. */
+export function stack(canvases: HTMLCanvasElement[]): HTMLCanvasElement {
+  if (canvases.length === 1) return canvases[0];
+  const gap = Math.max(8, Math.round(Math.max(...canvases.map((c) => c.width)) / 200));
+  const out = document.createElement('canvas');
+  out.width = Math.max(...canvases.map((c) => c.width));
+  out.height = canvases.reduce((h, c) => h + c.height, 0) + gap * (canvases.length - 1);
+  const ctx = out.getContext('2d')!;
+  ctx.fillStyle = '#d0d4da';
+  ctx.fillRect(0, 0, out.width, out.height);
+  let y = 0;
+  for (const c of canvases) {
+    ctx.clearRect(0, y, out.width, c.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(c.width, y, out.width - c.width, c.height);
+    ctx.drawImage(c, 0, y);
+    y += c.height + gap;
+  }
+  return out;
+}

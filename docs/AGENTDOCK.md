@@ -9,10 +9,16 @@ https://oyueo-mm.github.io/SnapPrompt/?target=claude|chatgpt|codex|other
 - `target`: 대상 AI. 복사 방식은 `src/core/targets.ts`의 대상별 기본값(사용자가 바꾼 값이 있으면 그것).
 - 알 수 없는 값은 무시하고 저장된 설정 사용.
 
-## 2단계 — 예정 파라미터
+## 2단계 — 프로젝트 (구현됨)
+```
+?target=chatgpt&project=my-app
+```
+- `project`(영문·숫자·`._-`, 64자 이내): 대상·복사 방식 선택을 프로젝트별로 기억(`localStorage` `copy:<project>`). 처음엔 전역 설정에서 시작.
+- 다중 이미지: 텍스트는 `[이미지 n]` 머리글 + 연속 번호, 이미지는 세로 결합 1장(합성 방식은 결합 이미지 아래 지시문).
+
+## 예정 파라미터
 | 파라미터 | 의미 |
 |---|---|
-| `project` | AgentDock 프로젝트 ID. 지시문 머리말/저장 키 구분에 사용 |
 | `mode` | 복사 방식 강제(`both`/`composite`/`sequence`/`image`/`text`) |
 | `return` | `postMessage` 응답을 받을 AgentDock origin (허용 목록과 정확히 일치해야 함) |
 
@@ -32,4 +38,3 @@ opener.postMessage({
 
 ## 미정
 - AgentDock 측 허용 origin 목록, 프로젝트 ID 형식
-- 다중 이미지(Phase 2) 반영 방식

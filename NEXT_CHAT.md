@@ -1,13 +1,11 @@
 # NEXT_CHAT — 인수인계 (최신 상태만 유지)
 
-**상태 (2026-12-12):** Phase 0 완료, Phase 1 첫 버전 구현. 배포: https://oyueo-mm.github.io/SnapPrompt/
+**상태 (2026-12-12):** Phase 1 배포, Phase 2·3 일부. 배포: https://oyueo-mm.github.io/SnapPrompt/ · 요구사항 대비 `docs/REQUIREMENTS.md`
 
-**동작함 (자동 검증):** 붙여넣기/드롭/열기, 영역·원·화살표·직선·펜·텍스트·형광펜·가리기·모자이크·흐림·측정·스포이트, 선택·이동·크기·회전·복제·삭제·그룹·레이어, 번호 지시 연결/재정렬, Undo/Redo, 전체 복사 5방식, PNG·합성 PNG, 프로젝트 파일, 자동 저장/복원, 테마.
+**최근:** 다중 스크린샷(왼쪽 목록, 번호 연속, Alt+←/→, 이미지별 원본 해상도, 복사 시 세로 결합), 자동 저장 v2(여러 이미지), 전후 비교(`src/ui/Compare.tsx`, `src/core/diff.ts`), PWA(`public/`, `src/pwa/`), `?project=` 프로젝트별 복사 설정.
 
-**실서비스 검증(Chrome):** claude.ai는 이미지+텍스트 한 번에 성공, ChatGPT는 텍스트만 붙음 → 합성/연속 복사. 상세 `docs/VERIFICATION.md`.
+**구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 
-**최근:** 대상 서비스별 복사 방식 자동 선택, "다시 복사" 표시, AgentDock 딥링크(`?target=`) — `docs/AGENTDOCK.md`.
+**다음 작업:** `docs/BACKLOG.md` — 스냅·정렬 가이드, 속성 정밀 편집, 템플릿→OCR, 트레이 앱(승인 필요), 실사용 미검증 항목 `docs/VERIFICATION.md`.
 
-**다음 작업:** Codex·기타 서비스 실검증 후 기본값 확정 → `BACKLOG.md` Phase 2 (다중 이미지, 스냅/정렬, 속성 정밀 편집, 비교).
-
-**주의:** Fabric v7 기본 origin=center (shapes.ts에서 left/top으로 고정). StrictMode 사용 안 함(Fabric 이중 초기화).
+**주의:** Fabric v7 기본 origin=center (shapes.ts에서 left/top으로 고정). StrictMode 사용 안 함(Fabric 이중 초기화). 모자이크/흐림은 모듈 전역 소스 이미지 사용 → 오프스크린 렌더 시 교체.

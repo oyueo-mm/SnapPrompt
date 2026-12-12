@@ -17,4 +17,5 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'off',
     },
   },
+  { files: ['public/sw.js'], languageOptions: { globals: globals.serviceworker } },
 );

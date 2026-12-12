@@ -7,6 +7,10 @@ import { copy } from './ui/actions';
 import { BottomBar } from './ui/BottomBar';
 import { Help } from './ui/Help';
 import { Panel } from './ui/Panel';
+import { PageStrip } from './ui/PageStrip';
+import { Compare } from './ui/Compare';
+import { onLaunchFiles } from './pwa/launch';
+import { watchClipboardOnFocus } from './pwa/clipboardWatch';
 import { Toolbar } from './ui/Toolbar';
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -25,9 +29,14 @@ export default function App() {
   const stageEl = useRef<HTMLDivElement>(null);
   const [ed, setEd] = useState<Editor | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  // AgentDock / deep link: ?target=chatgpt&project=<id> (see docs/AGENTDOCK.md).
+  // With a project, copy target/mode choices are remembered per project.
+  const [copyKey] = useState(() => {
+    const p = new URLSearchParams(location.search).get('project');
+    return p && /^[\w.-]{1,64}$/.test(p) ? `copy:${p}` : 'copy';
+  });
   const [copyPrefs, setCopyPrefs] = useState<CopyPrefs>(() => {
-    const saved = normalize(prefs.get('copy', null));
-    // AgentDock / deep link: ?target=chatgpt (see docs/AGENTDOCK.md)
+    const saved = normalize(prefs.get(copyKey, null) ?? prefs.get('copy', null));
     const t = new URLSearchParams(location.search).get('target');
     return t ? normalize({ ...saved, target: t }) : saved;
   });
@@ -64,7 +73,7 @@ export default function App() {
     ro.observe(stageEl.current!);
     void idbGet<any>('doc')
       .then(async (doc) => {
-        if (doc?.objects) await e.hydrate(doc);
+        if (doc?.pages || doc?.objects) await e.hydrate(doc);
         e.fit();
       })
       .catch(() => {});
@@ -84,7 +93,7 @@ export default function App() {
   useEffect(() => {
     if (state) prefs.set('style', state.style);
   }, [state?.style]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => prefs.set('copy', copyPrefs), [copyPrefs]);
+  useEffect(() => prefs.set(copyKey, copyPrefs), [copyKey, copyPrefs]);
   useEffect(() => prefs.set('panelOpen', panelOpen), [panelOpen]);
   useEffect(() => prefs.set('panelW', panelW), [panelW]);
   useEffect(() => {
@@ -92,17 +101,50 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  const [compare, setCompare] = useState(false);
+  const [clipWatch, setClipWatch] = useState(() => prefs.get('clipWatch', false));
+  useEffect(() => prefs.set('clipWatch', clipWatch), [clipWatch]);
+
+  /** Adds a screenshot as a page; the first one fills the empty page. Returns true when a new page was added next to existing work. */
   const loadFile = useCallback(
-    async (f: Blob, keepObjects = false) => {
-      if (!ed || !f.type.startsWith('image/')) return;
+    async (f: Blob) => {
+      if (!ed || !f.type.startsWith('image/')) return false;
+      const before = ed.getState().pages.length;
+      const hadImage = !!ed.getState().image;
       try {
-        await ed.loadImage(f, { keepObjects });
+        await ed.addImage(f);
       } catch (err) {
         showToast({ text: String((err as Error).message), kind: 'error' });
+        return false;
       }
+      const n = ed.getState().pages.length;
+      if (hadImage || n > before) {
+        showToast({ text: `이미지 ${ed.getState().pageIndex + 1} 추가됨 (번호 이어짐)`, actions: [{ label: '실행 취소', run: () => void ed.undo() }] });
+      }
+      return true;
     },
     [ed, showToast],
   );
+
+  // PWA: files opened with the installed app, and opt-in clipboard import on focus
+  useEffect(() => {
+    if (!ed) return;
+    onLaunchFiles((files) => {
+      void (async () => {
+        for (const f of files) await loadFile(f);
+      })();
+    });
+  }, [ed, loadFile]);
+  useEffect(() => {
+    if (!ed || !clipWatch) return;
+    return watchClipboardOnFocus(
+      (blob) => void loadFile(blob),
+      () => {
+        setClipWatch(false);
+        showToast({ text: '클립보드 읽기 권한이 없어 자동 가져오기를 껐습니다', kind: 'warn' });
+      },
+    );
+  }, [ed, clipWatch, loadFile, showToast]);
 
   const copyAll = useCallback(async () => {
     if (!ed) return;
@@ -119,19 +161,18 @@ export default function App() {
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
       if (!file) return;
       e.preventDefault();
-      const hasWork = ed.getState().instructions.length > 0 || ed.canvas.getObjects().length > 0;
-      void loadFile(file).then(() => {
-        if (hasWork) showToast({ text: '새 이미지로 시작했습니다', actions: [{ label: '실행 취소', run: () => void ed.undo() }] });
-      });
+      void loadFile(file);
     };
     const onDragOver = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
     };
     const onDrop = (e: DragEvent) => {
-      const f = [...(e.dataTransfer?.files ?? [])].find((x) => x.type.startsWith('image/'));
-      if (!f) return;
+      const fs = [...(e.dataTransfer?.files ?? [])].filter((x) => x.type.startsWith('image/'));
+      if (!fs.length) return;
       e.preventDefault();
-      void loadFile(f);
+      void (async () => {
+        for (const f of fs) await loadFile(f);
+      })();
     };
     window.addEventListener('paste', onPaste);
     window.addEventListener('dragover', onDragOver);
@@ -141,7 +182,7 @@ export default function App() {
       window.removeEventListener('dragover', onDragOver);
       window.removeEventListener('drop', onDrop);
     };
-  }, [ed, loadFile, showToast]);
+  }, [ed, loadFile]);
 
   // keyboard
   useEffect(() => {
@@ -187,6 +228,9 @@ export default function App() {
       } else if (e.key === ' ') {
         if (!e.repeat) ed.setSpace(true);
         e.preventDefault();
+      } else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        void ed.switchPage(ed.getState().pageIndex + (e.key === 'ArrowLeft' ? -1 : 1));
       } else if (e.key.startsWith('Arrow')) {
         const s = e.shiftKey ? 10 : 1;
         const d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]!;
@@ -233,16 +277,19 @@ export default function App() {
         <Toolbar
           ed={ed}
           state={state}
-          onOpen={(f) => void loadFile(f)}
+          onOpen={loadFile}
           theme={theme}
           setTheme={setTheme}
           onHelp={() => setHelp(true)}
           panelOpen={panelOpen}
           togglePanel={() => setPanelOpen((o) => !o)}
           toast={showToast}
+          clipWatch={clipWatch}
+          setClipWatch={setClipWatch}
         />
       )}
       <div className="main">
+        {ed && state && state.image && <PageStrip ed={ed} state={state} onCompare={() => setCompare(true)} toast={showToast} />}
         <div className="stage" ref={stageEl} data-testid="stage">
           <canvas ref={canvasEl} />
           {state && !state.image && (
@@ -289,6 +336,22 @@ export default function App() {
         </div>
       )}
       {help && <Help onClose={() => setHelp(false)} />}
+      {compare && ed && state && state.pages.length > 1 && (() => {
+        const cur = state.pageIndex;
+        const prev = cur > 0 ? cur - 1 : 1;
+        const a = ed.pageImage(Math.min(cur, prev));
+        const b = ed.pageImage(Math.max(cur, prev));
+        if (!a || !b) return null;
+        return (
+          <Compare
+            before={a.el}
+            after={b.el}
+            beforeLabel={`이미지 ${Math.min(cur, prev) + 1}`}
+            afterLabel={`이미지 ${Math.max(cur, prev) + 1}`}
+            onClose={() => setCompare(false)}
+          />
+        );
+      })()}
     </div>
   );
 }

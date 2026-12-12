@@ -1,5 +1,6 @@
 import {
   ActiveSelection,
+  StaticCanvas,
   Canvas,
   Ellipse,
   FabricImage,
@@ -28,11 +29,29 @@ export interface ImageRec {
   height: number;
 }
 
-interface Snapshot {
+/** One screenshot with its annotations. objects is a JSON string so equality checks are cheap. */
+export interface PageSnap {
+  id: string;
   imageId: string | null;
-  objects: string; // JSON array; string so equality is cheap
+  objects: string;
   instructions: Instruction[];
 }
+
+interface Snapshot {
+  pages: PageSnap[];
+  pageIndex: number;
+}
+
+export interface PageInfo {
+  id: string;
+  imageId: string | null;
+  count: number;
+}
+
+const emptyPage = (): PageSnap => ({ id: uid(), imageId: null, objects: '[]', instructions: [] });
+const samePage = (a: PageSnap, b: PageSnap) =>
+  a.id === b.id && a.imageId === b.imageId && a.objects === b.objects && a.instructions === b.instructions;
+const sameDoc = (a: Snapshot, b: Snapshot) => a.pages.length === b.pages.length && a.pages.every((p, i) => samePage(p, b.pages[i]));
 
 export interface SelectionInfo {
   sids: string[];
@@ -57,6 +76,10 @@ export interface EditorState {
   canUndo: boolean;
   canRedo: boolean;
   hasMeasurements: boolean;
+  pages: PageInfo[];
+  pageIndex: number;
+  /** numbers continue across screenshots: first number on this page = numberOffset + 1 */
+  numberOffset: number;
   /** bumps on every content change; used to tell whether the clipboard is stale */
   revision: number;
 }
@@ -70,7 +93,9 @@ export class Editor {
   readonly canvas: Canvas;
   private listeners = new Set<() => void>();
   private state: EditorState;
-  private history = new History<Snapshot>({ imageId: null, objects: '[]', instructions: [] });
+  private pages: PageSnap[] = [emptyPage()];
+  private pageIndex = 0;
+  private history = new History<Snapshot>({ pages: this.pages, pageIndex: 0 });
   private images = new Map<string, ImageRec>();
   private imageId: string | null = null;
   private drawing: { obj: FabricObject; start: Point } | null = null;
@@ -107,6 +132,9 @@ export class Editor {
       canRedo: false,
       hasMeasurements: false,
       revision: 0,
+      pages: [],
+      pageIndex: 0,
+      numberOffset: 0,
     };
     this.bind();
     this.setTool(tool);
@@ -134,7 +162,7 @@ export class Editor {
       const img = this.currentImage;
       if (!img) return;
       drawBadges(ctx, c.getObjects(), {
-        numbers: numberMap(this.state.instructions),
+        numbers: numberMap(this.state.instructions, this.state.numberOffset),
         imgW: img.width,
         imgH: img.height,
         emphasis: this.exporting || !this.state.focusSid ? undefined : new Set([this.state.focusSid]),
@@ -369,7 +397,7 @@ export class Editor {
   }
 
   // ---------- image ----------
-  async loadImage(blob: Blob, opts: { keepObjects?: boolean; id?: string; silent?: boolean } = {}) {
+  private async decode(blob: Blob, id?: string): Promise<ImageRec> {
     const url = URL.createObjectURL(blob);
     const el = new Image();
     el.decoding = 'async';
@@ -380,16 +408,127 @@ export class Editor {
       URL.revokeObjectURL(url);
       throw new Error('이미지를 읽을 수 없습니다');
     }
-    const rec: ImageRec = { id: opts.id ?? uid(), blob, url, el, width: el.naturalWidth, height: el.naturalHeight };
+    const rec: ImageRec = { id: id ?? uid(), blob, url, el, width: el.naturalWidth, height: el.naturalHeight };
     this.images.set(rec.id, rec);
-    if (!opts.keepObjects) {
-      this.canvas.remove(...this.canvas.getObjects());
-      this.set({ instructions: [] });
-    }
+    return rec;
+  }
+
+  /** Adds a screenshot as a new page (or fills the current page if it is still empty). */
+  async addImage(blob: Blob) {
+    const rec = await this.decode(blob);
+    const emptyHere = !this.imageId && this.canvas.getObjects().length === 0 && this.state.instructions.length === 0;
+    if (!emptyHere) {
+      this.syncPages();
+      this.pages = [...this.pages, { ...emptyPage(), imageId: rec.id }];
+      await this.showPage(this.pages.length - 1);
+    } else this.applyImage(rec.id);
+    this.fit();
+    this.commit();
+    return rec;
+  }
+
+  /** Swap the screenshot of the current page, keeping annotations (e.g. an updated capture). */
+  async replaceImage(blob: Blob) {
+    const rec = await this.decode(blob);
     this.applyImage(rec.id);
     this.fit();
-    if (!opts.silent) this.commit();
-    return rec;
+    this.commit();
+  }
+
+  // ---------- pages ----------
+  private livePage(): PageSnap {
+    return {
+      id: this.pages[this.pageIndex].id,
+      imageId: this.imageId,
+      objects: JSON.stringify(this.canvas.getObjects().map((o) => o.toObject())),
+      instructions: this.state.instructions,
+    };
+  }
+
+  /** Write the live canvas back into the page list (keeps object identity when unchanged). */
+  private syncPages() {
+    const live = this.livePage();
+    if (!samePage(this.pages[this.pageIndex], live)) {
+      this.pages = this.pages.slice();
+      this.pages[this.pageIndex] = live;
+    }
+  }
+
+  private publishPages() {
+    const offset = this.pages.slice(0, this.pageIndex).reduce((n, p) => n + p.instructions.length, 0);
+    this.set({
+      pages: this.pages.map((p, i) => ({
+        id: p.id,
+        imageId: p.imageId,
+        count: i === this.pageIndex ? this.state.instructions.length : p.instructions.length,
+      })),
+      pageIndex: this.pageIndex,
+      numberOffset: offset,
+    });
+  }
+
+  private async showPage(i: number) {
+    this.pageIndex = i;
+    const p = this.pages[i];
+    this.restoring = true;
+    try {
+      this.canvas.discardActiveObject();
+      this.canvas.remove(...this.canvas.getObjects());
+      const objs = (await util.enlivenObjects(JSON.parse(p.objects))) as FabricObject[];
+      this.canvas.add(...objs);
+      this.applyImage(p.imageId && this.images.has(p.imageId) ? p.imageId : null);
+      this.set({ instructions: p.instructions, focusSid: null, selection: null });
+    } finally {
+      this.restoring = false;
+    }
+    this.publishPages();
+    this.canvas.requestRenderAll();
+  }
+
+  async switchPage(i: number) {
+    if (i === this.pageIndex || i < 0 || i >= this.pages.length) return;
+    this.flushPending();
+    this.syncPages();
+    await this.showPage(i);
+    this.history.replace({ pages: this.pages, pageIndex: i });
+    this.fit();
+  }
+
+  async removePage(i: number) {
+    if (this.pages.length <= 1) return this.clearAll();
+    this.flushPending();
+    this.syncPages();
+    this.pages = this.pages.filter((_, k) => k !== i);
+    await this.showPage(Math.min(i === this.pageIndex ? i : this.pageIndex - (i < this.pageIndex ? 1 : 0), this.pages.length - 1));
+    this.fit();
+    this.commit();
+  }
+
+  async movePage(from: number, to: number) {
+    if (to < 0 || to >= this.pages.length || from === to) return;
+    this.flushPending();
+    this.syncPages();
+    const cur = this.pages[this.pageIndex].id;
+    this.pages = move(this.pages, from, to);
+    this.pageIndex = this.pages.findIndex((p) => p.id === cur);
+    this.publishPages();
+    this.commit();
+  }
+
+  pageImage(i: number): ImageRec | null {
+    const id = this.pages[i]?.imageId;
+    return id ? (this.images.get(id) ?? null) : null;
+  }
+
+  /** All pages (live page synced) with their global number offsets. */
+  allPages(): { page: PageSnap; offset: number; image: ImageRec | null }[] {
+    this.syncPages();
+    let offset = 0;
+    return this.pages.map((page) => {
+      const r = { page, offset, image: page.imageId ? (this.images.get(page.imageId) ?? null) : null };
+      offset += page.instructions.length;
+      return r;
+    });
   }
 
   private applyImage(id: string | null) {
@@ -636,11 +775,8 @@ export class Editor {
 
   // ---------- history ----------
   private snapshot(): Snapshot {
-    return {
-      imageId: this.imageId,
-      objects: JSON.stringify(this.canvas.getObjects().map((o) => o.toObject())),
-      instructions: this.state.instructions,
-    };
+    this.syncPages();
+    return { pages: this.pages, pageIndex: this.pageIndex };
   }
 
   private commitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -652,6 +788,7 @@ export class Editor {
   commit() {
     if (this.restoring) return;
     clearTimeout(this.commitTimer);
+    this.commitTimer = undefined;
     // keep instructions in sync with live objects
     const live = new Set(flatten(this.canvas.getObjects()).filter((o) => o.numbered && o.sid).map((o) => o.sid!));
     const instructions = prune(this.state.instructions, live);
@@ -671,12 +808,15 @@ export class Editor {
         return t && i.text.startsWith('측정: ') && !i.text.includes('\n') && i.text !== t ? { ...i, text: t } : i;
       });
     if (all !== this.state.instructions) this.set({ instructions: all });
-    const changed = this.history.push(this.snapshot(), (a, b) => a.objects === b.objects && a.instructions === b.instructions && a.imageId === b.imageId);
+    const snap = this.snapshot();
+    const changed = this.history.push(snap, sameDoc);
+    if (!changed) this.history.replace(snap);
+    this.publishPages();
     this.set({
       revision: changed ? this.state.revision + 1 : this.state.revision,
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
-      hasMeasurements: flatten(this.canvas.getObjects()).some((o) => o.role === 'measure'),
+      hasMeasurements: this.allPages().some(({ page }) => page.objects.includes('"kind":"measure"')),
     });
     this.canvas.requestRenderAll();
     this.onCommit();
@@ -697,42 +837,55 @@ export class Editor {
   }
 
   private async restore(s: Snapshot, resetHistory = false) {
-    this.restoring = true;
-    try {
-      this.canvas.discardActiveObject();
-      this.canvas.remove(...this.canvas.getObjects());
-      const objs = (await util.enlivenObjects(JSON.parse(s.objects))) as FabricObject[];
-      this.canvas.add(...objs);
-      if (s.imageId !== this.imageId) this.applyImage(s.imageId && this.images.has(s.imageId) ? s.imageId : null);
-      this.set({ instructions: s.instructions, focusSid: null, selection: null });
-    } finally {
-      this.restoring = false;
-    }
+    this.pages = s.pages;
+    await this.showPage(Math.min(s.pageIndex, s.pages.length - 1));
     if (resetHistory) this.history.reset(this.snapshot());
     this.set({
       revision: this.state.revision + 1,
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
-      hasMeasurements: flatten(this.canvas.getObjects()).some((o) => o.role === 'measure'),
+      hasMeasurements: s.pages.some((p) => p.objects.includes('"kind":"measure"')),
     });
     this.canvas.requestRenderAll();
     this.onCommit();
   }
 
   // ---------- persistence ----------
-  serialize() {
-    const img = this.currentImage;
-    return { image: img ? { id: img.id, blob: img.blob } : null, ...this.snapshot() };
+  serialize(): SavedDoc {
+    const snap = this.snapshot();
+    const used = new Set(snap.pages.map((p) => p.imageId).filter(Boolean));
+    return {
+      version: 2,
+      images: [...used].map((id) => ({ id: id!, blob: this.images.get(id!)!.blob })).filter((x) => x.blob),
+      pages: snap.pages,
+      pageIndex: snap.pageIndex,
+    };
   }
 
-  async hydrate(data: { image: { id: string; blob: Blob } | null; objects: string; instructions: Instruction[] }) {
-    if (data.image) await this.loadImage(data.image.blob, { id: data.image.id, silent: true });
-    await this.restore({ imageId: data.image?.id ?? null, objects: data.objects, instructions: data.instructions }, true);
+  /** Accepts v2 (multi-page) and v1 (single image) documents. */
+  async hydrate(data: SavedDoc | LegacyDoc) {
+    let doc: SavedDoc;
+    if ('version' in data && data.version === 2) doc = data;
+    else {
+      const d = data as LegacyDoc;
+      doc = {
+        version: 2,
+        images: d.image ? [d.image] : [],
+        pages: [{ id: uid(), imageId: d.image?.id ?? null, objects: d.objects ?? '[]', instructions: d.instructions ?? [] }],
+        pageIndex: 0,
+      };
+    }
+    for (const im of doc.images) if (!this.images.has(im.id)) await this.decode(im.blob, im.id);
+    if (!doc.pages.length) doc.pages = [emptyPage()];
+    await this.restore({ pages: doc.pages, pageIndex: doc.pageIndex }, true);
+    this.fit();
   }
 
   clearAll() {
     this.canvas.discardActiveObject();
     this.canvas.remove(...this.canvas.getObjects());
+    this.pages = [emptyPage()];
+    this.pageIndex = 0;
     this.set({ instructions: [] });
     this.applyImage(null);
     this.commit();
@@ -760,10 +913,56 @@ export class Editor {
     }
   }
 
+  /** Render any page at original resolution (live page uses the main canvas). */
+  async renderPage(i: number): Promise<HTMLCanvasElement | null> {
+    if (i === this.pageIndex) return this.renderFull();
+    const { page, offset, image } = this.allPages()[i] ?? {};
+    if (!page || !image) return null;
+    const sc = new StaticCanvas(undefined, { width: image.width, height: image.height, enableRetinaScaling: false });
+    sc.backgroundImage = new FabricImage(image.el, { left: 0, top: 0, originX: 'left', originY: 'top' });
+    const objs = (await util.enlivenObjects(JSON.parse(page.objects))) as FabricObject[];
+    sc.add(...objs);
+    sc.on('after:render', ({ ctx }) =>
+      drawBadges(ctx, sc.getObjects(), { numbers: numberMap(page.instructions, offset), imgW: image.width, imgH: image.height, vpt: [1, 0, 0, 1, 0, 0] }),
+    );
+    // mosaic/blur and label sizes read the module-level source image; point it at this page while rendering
+    setObscureSource(image.el);
+    let out: HTMLCanvasElement;
+    try {
+      out = sc.toCanvasElement(1);
+    } finally {
+      setObscureSource(this.currentImage?.el ?? null);
+    }
+    void sc.dispose();
+    return out;
+  }
+
+  async renderAllPages(): Promise<HTMLCanvasElement[]> {
+    const out: HTMLCanvasElement[] = [];
+    for (let i = 0; i < this.pages.length; i++) {
+      const c = await this.renderPage(i);
+      if (c) out.push(c);
+    }
+    return out;
+  }
+
   dispose() {
     void this.canvas.dispose();
     for (const r of this.images.values()) URL.revokeObjectURL(r.url);
   }
+}
+
+export interface SavedDoc {
+  version: 2;
+  images: { id: string; blob: Blob }[];
+  pages: PageSnap[];
+  pageIndex: number;
+}
+
+export interface LegacyDoc {
+  image: { id: string; blob: Blob } | null;
+  objects: string;
+  instructions: Instruction[];
 }
 
 export function hexToRgb(hex: string): [number, number, number] {
