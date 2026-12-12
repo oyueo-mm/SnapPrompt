@@ -29,12 +29,21 @@ Tauri 공식 Store 안내는 EXE/MSI 링크 방식인데, 이 방식은 **설치
 3. `smoke.ps1`: 같은 MSIX를 일회용 인증서로 서명해 **CI 러너에서만** 설치 → 패키지 경로에서 실행 유지·단축키 점유 확인 → 제거
 4. 아티팩트 `SnapPrompt-msix-store-unsigned` (14일)
 
-Store 정체성(Identity)은 저장소 변수로 주입: `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER`(CN=…), `MSIX_PUBLISHER_DISPLAY_NAME` — Partner Center "제품 ID" 화면 값. 없으면 개발용 기본값.
+Store 정체성은 `desktop/msix/store.json`(공개 값): **SnapPrompt Studio**, `oyueo.mm.SnapPromptStudio`, `CN=145F6423-…`, Store ID `9PNMVMKM6XL7`. 저장소 이름·웹 주소는 SnapPrompt 유지.
+CI 추가 검사: Windows App Certification Kit(WACK, Store 사전 검사와 동일 계열), 단축키→캡처→Enter→Ctrl+Enter 복사 후 클립보드 확인, UI Automation으로 트레이 아이콘 확인, 단계별 화면 캡처(`msix-ci-evidence` 아티팩트).
 
-## 사용자 할 일 (계정·심사, 비용 없음)
-1. [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com)에서 개인 계정 생성(무료, 신분증+셀카 인증)
-2. 앱 이름 예약(이름이 선점됐으면 대안 이름)
-3. Identity 3개 값을 Claude에 전달 → 저장소 변수 설정·재빌드는 Claude가 진행
-4. 첫 제출: MSIX 업로드, `runFullTrust` 사용 사유 기입(트레이·전역 단축키·화면 캡처), 개인정보 처리방침 URL(데이터 로컬 전용 문서), 연령 등급 설문 → 심사(보통 수일)
+## 업데이트·배포 자동화 (`.github/workflows/desktop-release.yml`)
+1. `desktop/src-tauri/tauri.conf.json`의 `version` 올림(Store는 버전이 증가해야 함, 4번째 자리는 항상 0)
+2. 태그 `desktop-vX.Y.Z` 푸시 → 빌드·MSIX·스모크 → GitHub **초안** 릴리스(MSIX·NSIS·SHA256)
+3. Partner Center API 비밀값(`PARTNER_CENTER_TENANT_ID/SELLER_ID/CLIENT_ID/CLIENT_SECRET`)이 있으면 `msstore publish --noCommit`로 Store 제출 **초안**까지 업로드. 최종 "제출"은 사람이 Partner Center에서 누름
+   - 비밀값 준비: Partner Center에 Entra ID 앱 연결(무료, 권한 추가) → 사용자 승인 필요. 없으면 이 단계는 건너뜀
+   - 첫 제출은 수동(API는 기존 앱의 새 제출만 지원)
+- 설치된 앱의 업데이트는 Store가 자동 처리
 
-이후 업로드 자동화는 Partner Center API 자격 증명(Entra 앱)이 필요 → 별도 승인 후.
+제출 자료: `desktop/store/` — `listing.md`(ko/en 설명·기능·검색어·runFullTrust 사유·인증 참고), `screenshots/`(1920×1080), `store-logo-300.png`. 개인정보처리방침: `public/privacy.html` → https://oyueo-mm.github.io/SnapPrompt/privacy.html
+
+## 진행 상태
+1. ~~개인 계정 생성·이름 예약~~ (2026-12-12, SnapPrompt는 선점 → SnapPrompt Studio)
+2. ~~Identity 반영·MSIX 빌드~~
+3. 첫 제출: MSIX 업로드, `runFullTrust` 사용 사유 기입(트레이·전역 단축키·화면 캡처), 개인정보 처리방침 URL(데이터 로컬 전용 문서), 연령 등급 설문 → 심사(보통 수일)
+
