@@ -1,3 +1,4 @@
+/* global process, URL, console, window, document, indexedDB, DataTransfer, File, DragEvent */
 // Store listing screenshots (1920×1080) from the built editor. Run from repo root after `npm run build`:
 //   npx vite preview --port 4173 & node desktop/store/screenshots.mjs
 // Uses a synthetic mock page as the screenshot subject (no real user data).
