@@ -310,6 +310,7 @@ export class Editor {
     this.setTool('select');
     this.fit();
     this.commit();
+    this.canvas.renderAll(); // repaint now so the crop overlay never lingers on the new image
     return { removed: outside.length };
   }
 
@@ -506,8 +507,10 @@ export class Editor {
     c.selection = tool === 'select';
     c.skipTargetFind = tool !== 'select' && tool !== 'text';
     c.defaultCursor = this.cursorFor(tool);
-    c.requestRenderAll();
+    const leavingCrop = this.state.tool === 'crop' && tool !== 'crop';
     this.set({ tool, crop: tool === 'crop' ? this.state.crop : null });
+    if (leavingCrop) c.renderAll();
+    else c.requestRenderAll();
   }
 
   setStyle(patch: Partial<Style>) {
