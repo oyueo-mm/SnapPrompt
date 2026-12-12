@@ -170,6 +170,9 @@ export class Editor {
   private bind() {
     const c = this.canvas;
     c.on('after:render', ({ ctx }) => {
+      // Fabric also fires after:render for the upper (interaction) canvas, which is not cleared by
+      // renderAll — drawing overlays there left stale crop/guide/badge marks. Draw on the main canvas only.
+      if (ctx !== c.getContext()) return;
       const img = this.currentImage;
       if (!img) return;
       drawBadges(ctx, c.getObjects(), {
@@ -509,7 +512,10 @@ export class Editor {
     c.defaultCursor = this.cursorFor(tool);
     const leavingCrop = this.state.tool === 'crop' && tool !== 'crop';
     this.set({ tool, crop: tool === 'crop' ? this.state.crop : null });
-    if (leavingCrop) c.renderAll();
+    if (leavingCrop) {
+      c.clearContext(c.contextTop);
+      c.renderAll();
+    }
     else c.requestRenderAll();
   }
 
