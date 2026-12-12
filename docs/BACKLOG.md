@@ -24,7 +24,7 @@
   1. ~~스캐폴드·Windows 빌드·트레이·Ctrl+Shift+2 전체 모니터 캡처·직접 전달~~ (구현, 실기기 미검증)
   2. 영역 선택 오버레이, 단축키 변경, 다중 모니터 선택
   3. 단일 인스턴스, 시작 시 자동 실행(선택)
-  4. 자동 업데이트·코드 서명(유료 인증서 또는 Microsoft Store) — 사용자 승인 필요
+  4. ~~MSIX 패키징·CI 스모크~~ → Store 계정·앱 이름 예약(사용자) → Identity 변수 설정·제출 (`WINDOWS-DISTRIBUTION.md`)
 - [ ] OCR(Tesseract.js fast, 지연 로딩) 스파이크 → 이미지 내 텍스트 선택 (`research/ocr-templates.md`)
 - [ ] AgentDock postMessage 핸드오프 (`AGENTDOCK.md` 3단계)
 - [ ] 흐름 연결: 캡처→편집→AI 전달→완료 확인(새 캡처를 다음 이미지로)→전후 비교

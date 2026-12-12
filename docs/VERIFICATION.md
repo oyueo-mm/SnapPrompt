@@ -52,5 +52,6 @@
 - Codex 웹: chatgpt.com/codex가 소개 페이지로 열리고 사용하려면 저장소 연결 등 계정 설정이 필요해 시험하지 않음 → 기본값 '합성 이미지' 유지(미검증)
 - PWA: 설치 조건(매니페스트·아이콘 192/512·maskable·standalone·서비스 워커 제어·launchQueue)은 배포본에서 확인. 실제 설치 버튼 클릭(브라우저 승인 화면), 탐색기에서 "SnapPrompt로 열기", 창 복귀 시 클립보드 가져오기(권한 프롬프트)
 - 데스크톱 앱(Windows): 설치(미서명 경고), 트레이 표시, Ctrl+Shift+2 캡처가 편집기에 추가되는지, 고DPI·다중 모니터, 창 닫기 후 트레이 상주. CI에서는 Windows 빌드 성공만 확인
+- 데스크톱 MSIX: CI(Windows 러너, 1024×768)에서 설치·실행·단축키·캡처·클립보드·트레이·WACK 통과. 실기기 미검증: Store 설치본의 Smart App Control 통과, 고DPI·다중 모니터, 사용자 PC 단축키 충돌
 - Edge, Safari, Firefox / macOS
 - 8K 이상 이미지 성능·메모리, 스크린리더 접근성

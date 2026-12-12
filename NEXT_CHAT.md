@@ -6,7 +6,7 @@
 
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 
-**데스크톱:** `desktop/` (Tauri v2, 트레이+Ctrl+Shift+2 캡처, Windows 빌드는 Actions 아티팩트).
+**데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(MSIX, `docs/WINDOWS-DISTRIBUTION.md`, `desktop/msix/`, 제출 자료 `desktop/store/`). Partner Center 제출 1 초안: 가격·속성 입력됨. 남은 것: 사용자 패키지·스크린샷 업로드, 연령 등급, 목록 입력, 제출.
 
 **다음 작업:** `docs/BACKLOG.md` — 스냅·정렬 가이드, 속성 정밀 편집, 템플릿→OCR, 트레이 앱(승인 필요), 실사용 미검증 항목 `docs/VERIFICATION.md`.
 
