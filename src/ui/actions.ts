@@ -3,6 +3,7 @@ import type { CopyMode } from '../core/types';
 import type { Editor, Toast } from '../engine/editor';
 import { download, writeClipboard } from '../export/clipboard';
 import { composite, stack, toBlob } from '../export/composite';
+import { CanvasTooLarge, canvasFits, stackSize } from '../core/layout';
 
 export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
   { id: 'both', label: '이미지+텍스트', hint: '한 번의 붙여넣기로 이미지와 지시문 (ChatGPT는 텍스트만 받음)' },
@@ -53,6 +54,17 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
   };
   if (!hasImage && !text) return warn('복사할 이미지나 지시사항이 없습니다');
   const many = pages.length > 1;
+  if (many && mode !== 'sequence' && mode !== 'text' && hasImage) {
+    const sz = stackSize(pages.map((p) => p.image!));
+    if (!canvasFits(sz.width, sz.height)) {
+      toast({
+        text: `이미지 ${pages.length}장을 한 장으로 결합하면 ${sz.width}×${sz.height}로 브라우저 한도를 넘습니다. 연속 복사로 원본 해상도를 유지하세요`,
+        kind: 'error',
+        actions: [{ label: '연속 복사', run: () => void copy(ed, 'sequence', toast) }],
+      });
+      return false;
+    }
+  }
 
   let parts: { png?: Promise<Blob>; text?: string };
   let label: string;
@@ -117,6 +129,13 @@ export async function savePng(ed: Editor, toast: (t: Toast) => void, withText = 
   try {
     download(await imageBlob(ed, withText), `snapprompt-${stamp()}.png`);
   } catch (e) {
+    if (e instanceof CanvasTooLarge) {
+      // too large to combine: save each screenshot separately at original resolution
+      const pages = await ed.renderAllPages();
+      for (const [i, c] of pages.entries()) download(await toBlob(c), `snapprompt-${stamp()}-${i + 1}.png`);
+      toast({ text: `결합 한도 초과 — 이미지 ${pages.length}장을 각각 저장했습니다`, kind: 'warn' });
+      return;
+    }
     toast({ text: String((e as Error).message), kind: 'warn' });
   }
 }

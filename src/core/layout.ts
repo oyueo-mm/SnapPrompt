@@ -47,3 +47,25 @@ export function compositeLayout(imgW: number, imgH: number, panelTextHeight: (wi
   const textH = panelTextHeight(width - padding * 2, fontSize);
   return { width, height: imgH + textH + padding * 2, fontSize, padding, imageY: 0, panelY: imgH };
 }
+
+/** Conservative browser canvas limits (Chromium/Firefox: 32767 px per side, ~268M px area). */
+export const CANVAS_MAX_SIDE = 32767;
+export const CANVAS_MAX_AREA = 268_435_456;
+export const canvasFits = (w: number, h: number) => w > 0 && h > 0 && w <= CANVAS_MAX_SIDE && h <= CANVAS_MAX_SIDE && w * h <= CANVAS_MAX_AREA;
+
+export class CanvasTooLarge extends Error {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {
+    super(`결합 이미지가 너무 큽니다 (${width}×${height}). 연속 복사나 이미지별 PNG 저장을 사용하세요`);
+  }
+}
+
+/** Size of screenshots stacked vertically with a gap. */
+export function stackSize(sizes: { width: number; height: number }[]) {
+  if (sizes.length === 1) return { width: sizes[0].width, height: sizes[0].height, gap: 0 };
+  const width = Math.max(...sizes.map((s) => s.width));
+  const gap = Math.max(8, Math.round(width / 200));
+  return { width, height: sizes.reduce((h, s) => h + s.height, 0) + gap * (sizes.length - 1), gap };
+}

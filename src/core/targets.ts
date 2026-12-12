@@ -36,3 +36,21 @@ export function normalize(raw: unknown): CopyPrefs {
   const target = TARGETS.some((t) => t.id === r?.target) ? (r!.target as Target) : 'claude';
   return { target, overrides: typeof r?.overrides === 'object' && r?.overrides ? r.overrides : {} };
 }
+
+const MODES: CopyMode[] = ['both', 'composite', 'sequence', 'image', 'text'];
+
+/** Applies AgentDock / deep-link params (?target=&mode=) on top of saved prefs. Unknown values are ignored. */
+export function fromLink(saved: CopyPrefs, params: URLSearchParams): CopyPrefs {
+  let p = saved;
+  const t = params.get('target');
+  if (t && TARGETS.some((x) => x.id === t)) p = { ...p, target: t as Target };
+  const m = params.get('mode');
+  if (m && (MODES as string[]).includes(m)) p = setMode(p, m as CopyMode);
+  return p;
+}
+
+/** Storage key for copy prefs; a valid ?project= keeps choices per project. */
+export function prefsKey(params: URLSearchParams): string {
+  const p = params.get('project');
+  return p && /^[\w.-]{1,64}$/.test(p) ? `copy:${p}` : 'copy';
+}

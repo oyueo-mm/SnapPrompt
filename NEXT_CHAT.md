@@ -2,7 +2,7 @@
 
 **상태 (2026-12-12):** Phase 1 배포, Phase 2·3 일부. 배포: https://oyueo-mm.github.io/SnapPrompt/ · 요구사항 대비 `docs/REQUIREMENTS.md`
 
-**최근:** 다중 스크린샷(왼쪽 목록, 번호 연속, Alt+←/→, 이미지별 원본 해상도, 복사 시 세로 결합), 자동 저장 v2(여러 이미지), 전후 비교(`src/ui/Compare.tsx`, `src/core/diff.ts`), PWA(`public/`, `src/pwa/`), `?project=` 프로젝트별 복사 설정.
+**최근:** 다중 스크린샷·전후 비교·PWA(#16). 이어서 결합 한도 처리, 자동 저장 실패/복구, 정렬 가이드·숫자 속성 입력, `?mode=` 딥링크.
 
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 

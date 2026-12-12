@@ -1,7 +1,7 @@
 import { type CopyPrefs, defaultMode, resolveMode, setMode, type Target, TARGETS } from '../core/targets';
 import type { CopyMode } from '../core/types';
 import type { Editor, EditorState, Toast } from '../engine/editor';
-import { COPY_MODES, copy, savePng } from './actions';
+import { COPY_MODES, copy, exportProject, savePng } from './actions';
 import { Icon } from './icons';
 
 interface Props {
@@ -13,10 +13,12 @@ interface Props {
   /** fresh = clipboard holds the current content; stale = edited since the last copy */
   copied: 'fresh' | 'stale' | null;
   toast: (t: Toast) => void;
+  /** autosave failure reason, shown until a save succeeds */
+  saveError?: string | null;
 }
 
-export function BottomBar({ ed, state, prefs, setPrefs, onCopy, copied, toast }: Props) {
-  const empty = !state.image && state.instructions.length === 0;
+export function BottomBar({ ed, state, prefs, setPrefs, onCopy, copied, toast, saveError }: Props) {
+  const empty = !state.image && state.instructions.length === 0 && !state.pages.some((p) => p.imageId || p.count > 0);
   const mode = resolveMode(prefs);
   const auto = defaultMode(prefs.target);
   return (
@@ -36,10 +38,15 @@ export function BottomBar({ ed, state, prefs, setPrefs, onCopy, copied, toast }:
         </button>
       </span>
       <span className="grow" />
+      {saveError && (
+        <button className="save-err" title={`자동 저장 실패: ${saveError}. 눌러서 프로젝트 파일로 저장`} onClick={() => void exportProject(ed)} data-testid="save-error">
+          저장 안 됨
+        </button>
+      )}
       <button className="ib" title="이미지만 복사" disabled={!state.image} onClick={() => void copy(ed, 'image', toast)}>
         <Icon name="image" size={16} />
       </button>
-      <button className="ib" title="지시문만 복사" disabled={!state.instructions.length} onClick={() => void copy(ed, 'text', toast)}>
+      <button className="ib" title="지시문만 복사" disabled={!state.pages.some((p) => p.count > 0)} onClick={() => void copy(ed, 'text', toast)}>
         <Icon name="textOnly" size={16} />
       </button>
       <button className="ib" title="PNG 저장 (원본 해상도)" disabled={!state.image} onClick={() => void savePng(ed, toast)}>

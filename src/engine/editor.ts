@@ -15,6 +15,7 @@ import {
   util,
 } from 'fabric';
 import { History } from '../core/history';
+import { lines, snapBox } from '../core/snap';
 import { formatMeasurement, move, numberMap, prune, uid } from '../core/instructions';
 import type { Instruction, Style, Tool } from '../core/types';
 import { drawBadges, flatten } from './badges';
@@ -63,6 +64,10 @@ export interface SelectionInfo {
   color: string | null;
   strokeWidth: number | null;
   role: Role | null;
+  /** text only */
+  fontSize: number | null;
+  /** single object: bounding box in image px */
+  box: { x: number; y: number; w: number; h: number } | null;
 }
 
 export interface EditorState {
@@ -104,6 +109,7 @@ export class Editor {
   private restoring = false;
   private exporting = false;
   private pixelCache: { id: string; ctx: CanvasRenderingContext2D } | null = null;
+  private guides: { gx: number | null; gy: number | null } | null = null;
   onToast: (t: Toast) => void = () => {};
   onCommit: () => void = () => {};
   /** called after a numbered object is created so the UI can focus its instruction */
@@ -168,12 +174,23 @@ export class Editor {
         emphasis: this.exporting || !this.state.focusSid ? undefined : new Set([this.state.focusSid]),
         vpt: c.viewportTransform as TMat2D,
       });
+      if (this.guides && !this.exporting) this.drawGuides(ctx, img.width, img.height);
     });
+    c.on('object:moving', ({ target, e }) => this.snap(target, e as MouseEvent));
     c.on('mouse:down', (e) => this.onDown(e));
     c.on('mouse:move', (e) => this.onMove(e));
-    c.on('mouse:up', () => this.onUp());
+    c.on('mouse:up', () => {
+      if (this.guides) {
+        this.guides = null;
+        c.requestRenderAll();
+      }
+      this.onUp();
+    });
     c.on('mouse:wheel', (e) => this.onWheel(e.e as WheelEvent));
-    c.on('object:modified', () => this.commit());
+    c.on('object:modified', () => {
+      this.commit();
+      this.syncSelection();
+    });
     c.on('path:created', ({ path }) => {
       Object.assign(path, this.baseProps('pen'));
       path.set({ perPixelTargetFind: true });
@@ -187,6 +204,53 @@ export class Editor {
     c.on('selection:created', sel);
     c.on('selection:updated', sel);
     c.on('selection:cleared', sel);
+  }
+
+  // ---------- smart guides ----------
+  /** Snap a moving object to image edges/centre and other objects (hold Alt to move freely). */
+  private snap(target: FabricObject, ev: MouseEvent) {
+    const img = this.currentImage;
+    if (!img || ev?.altKey) {
+      this.guides = null;
+      return;
+    }
+    const moving = new Set(this.canvas.getActiveObjects());
+    const xs = [0, img.width / 2, img.width];
+    const ys = [0, img.height / 2, img.height];
+    for (const o of this.canvas.getObjects()) {
+      if (moving.has(o) || o === target || !o.visible) continue;
+      const l = lines(o.getBoundingRect());
+      xs.push(...l.xs);
+      ys.push(...l.ys);
+    }
+    target.setCoords(); // coords are stale while dragging
+    const r = snapBox(target.getBoundingRect(), { xs, ys }, 6 / this.canvas.getZoom());
+    if (r.dx || r.dy) {
+      target.set({ left: target.left + r.dx, top: target.top + r.dy });
+      target.setCoords();
+    }
+    this.guides = r.gx === null && r.gy === null ? null : { gx: r.gx, gy: r.gy };
+  }
+
+  private drawGuides(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    const v = this.canvas.viewportTransform;
+    ctx.save();
+    ctx.strokeStyle = '#ff2fa3';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    if (this.guides!.gx !== null) {
+      const x = Math.round(this.guides!.gx * v[0] + v[4]) + 0.5;
+      ctx.moveTo(x, v[5]);
+      ctx.lineTo(x, h * v[3] + v[5]);
+    }
+    if (this.guides!.gy !== null) {
+      const y = Math.round(this.guides!.gy * v[3] + v[5]) + 0.5;
+      ctx.moveTo(v[4], y);
+      ctx.lineTo(w * v[0] + v[4], y);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   private onDown(e: TPointerEventInfo) {
@@ -585,8 +649,38 @@ export class Editor {
         color: typeof color === 'string' ? color : null,
         strokeWidth: first.strokeWidth || null,
         role: first.role ?? null,
+        fontSize: objs.length === 1 && first instanceof IText ? Math.round(first.fontSize * (first.scaleY ?? 1)) : null,
+        box: objs.length === 1 ? roundBox(a.getBoundingRect()) : null,
       },
     });
+  }
+
+  setFontSize(n: number) {
+    if (!(n >= 4 && n <= 1000)) return;
+    for (const o of this.canvas.getActiveObjects()) if (o instanceof IText) o.set({ fontSize: n / (o.scaleY || 1) });
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.syncSelection();
+  }
+
+  /** Move/resize the single selected object so its bounding box matches (image px). */
+  setBox(patch: Partial<{ x: number; y: number; w: number; h: number }>) {
+    const o = this.canvas.getActiveObject();
+    if (!o || this.canvas.getActiveObjects().length !== 1) return;
+    let br = o.getBoundingRect();
+    // bounding box includes a (possibly non-scaling) stroke, so refine the scale a few times
+    for (let k = 0; k < 4 && !(o instanceof IText); k++) {
+      if (patch.w && patch.w > 0 && br.width > 0) o.set({ scaleX: (o.scaleX ?? 1) * (patch.w / br.width) });
+      if (patch.h && patch.h > 0 && br.height > 0) o.set({ scaleY: (o.scaleY ?? 1) * (patch.h / br.height) });
+      o.setCoords();
+      br = o.getBoundingRect();
+      if ((!patch.w || Math.abs(br.width - patch.w) < 0.5) && (!patch.h || Math.abs(br.height - patch.h) < 0.5)) break;
+    }
+    o.set({ left: o.left + ((patch.x ?? br.left) - br.left), top: o.top + ((patch.y ?? br.top) - br.top) });
+    o.setCoords();
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.syncSelection();
   }
 
   /** Panel → canvas link */
@@ -687,6 +781,7 @@ export class Editor {
     a.set({ left: a.left + dx, top: a.top + dy });
     a.setCoords();
     this.canvas.requestRenderAll();
+    this.syncSelection();
     this.commitSoon();
   }
 
@@ -964,6 +1059,13 @@ export interface LegacyDoc {
   objects: string;
   instructions: Instruction[];
 }
+
+const roundBox = (b: { left: number; top: number; width: number; height: number }) => ({
+  x: Math.round(b.left),
+  y: Math.round(b.top),
+  w: Math.round(b.width),
+  h: Math.round(b.height),
+});
 
 export function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '');

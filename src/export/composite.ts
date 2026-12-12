@@ -1,4 +1,4 @@
-import { compositeLayout, wrapText } from '../core/layout';
+import { CanvasTooLarge, canvasFits, compositeLayout, stackSize, wrapText } from '../core/layout';
 import type { Instruction } from '../core/types';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
@@ -19,6 +19,7 @@ export function composite(img: HTMLCanvasElement, list: Instruction[]): HTMLCanv
   const textHeight = (width: number, font: number) =>
     blocks(width, font).reduce((h, b) => h + b.lines.length * lh(font) + Math.round(font * 0.5), 0);
   const L = compositeLayout(img.width, img.height, textHeight);
+  if (!canvasFits(L.width, L.height)) throw new CanvasTooLarge(L.width, L.height);
   const out = document.createElement('canvas');
   out.width = L.width;
   out.height = L.height;
@@ -51,10 +52,11 @@ export const toBlob = (c: HTMLCanvasElement) =>
 /** Stack screenshots vertically at original size (no scaling) with a thin neutral gap. */
 export function stack(canvases: HTMLCanvasElement[]): HTMLCanvasElement {
   if (canvases.length === 1) return canvases[0];
-  const gap = Math.max(8, Math.round(Math.max(...canvases.map((c) => c.width)) / 200));
+  const { width, height, gap } = stackSize(canvases);
+  if (!canvasFits(width, height)) throw new CanvasTooLarge(width, height);
   const out = document.createElement('canvas');
-  out.width = Math.max(...canvases.map((c) => c.width));
-  out.height = canvases.reduce((h, c) => h + c.height, 0) + gap * (canvases.length - 1);
+  out.width = width;
+  out.height = height;
   const ctx = out.getContext('2d')!;
   ctx.fillStyle = '#d0d4da';
   ctx.fillRect(0, 0, out.width, out.height);

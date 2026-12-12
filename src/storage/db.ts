@@ -28,6 +28,35 @@ export const idbGet = <T>(key: string) => tx<T | undefined>('readonly', (s) => s
 export const idbSet = (key: string, value: unknown) => tx('readwrite', (s) => s.put(value, key));
 export const idbDel = (key: string) => tx('readwrite', (s) => s.delete(key));
 
+/** Human-readable reason for a failed autosave, with storage usage when available. */
+export async function describeSaveError(err: unknown): Promise<string> {
+  const name = (err as { name?: string })?.name;
+  let usage = '';
+  try {
+    const est = await navigator.storage?.estimate?.();
+    if (est?.quota) usage = ` (사용 ${mb(est.usage ?? 0)} / 한도 ${mb(est.quota)})`;
+  } catch {
+    /* ignore */
+  }
+  if (name === 'QuotaExceededError') return `저장 공간 부족${usage}`;
+  return `${name ?? '알 수 없는 오류'}${usage}`;
+}
+const mb = (n: number) => `${Math.round(n / 1048576)}MB`;
+
+let persistAsked = false;
+/** Ask the browser to keep autosave data under storage pressure (Chromium decides silently). */
+export async function requestPersist() {
+  if (persistAsked) return;
+  persistAsked = true;
+  try {
+    if (!navigator.storage?.persist || (await navigator.storage.persisted())) return;
+    if (!('userAgentData' in navigator)) return; // avoid a permission prompt in Firefox
+    await navigator.storage.persist();
+  } catch {
+    /* ignore */
+  }
+}
+
 export const prefs = {
   get<T>(key: string, fallback: T): T {
     try {
