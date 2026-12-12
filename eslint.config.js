@@ -18,4 +18,5 @@ export default tseslint.config(
     },
   },
   { files: ['public/sw.js'], languageOptions: { globals: globals.serviceworker } },
+  { files: ['scripts/**/*.mjs'], languageOptions: { globals: { ...globals.browser, ...globals.node, chrome: 'readonly' } } },
 );
