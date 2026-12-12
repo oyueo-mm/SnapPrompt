@@ -547,6 +547,15 @@ test('crop keeps original pixels, shifts annotations, drops outside ones, undoab
   await expect.poll(() => page.evaluate(() => (window as any).snapprompt.getState().image)).toEqual({ width: orig.r.w, height: orig.r.h });
   await expect(page.getByTestId('instruction')).toHaveCount(1);
   await expect(page.getByTestId('instruction').locator('textarea')).toHaveValue('안쪽');
+  // nothing left on the interaction layer (stale crop overlay regression)
+  const topInk = await page.evaluate(() => {
+    const top = document.querySelector('.upper-canvas') as HTMLCanvasElement;
+    const d = top.getContext('2d')!.getImageData(0, 0, top.width, top.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  expect(topInk).toBe(0);
   const after = await page.evaluate(() => {
     const ed = (window as any).snapprompt;
     const objs = ed.canvas.getObjects();
