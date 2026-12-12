@@ -517,3 +517,75 @@ test('sequence copy steps through each screenshot then the text', async ({ page 
   await expect(page.locator('.toast')).toContainText('3/3', { timeout: 20_000 });
   expect(await clip()).toContain('1. 첫째');
 });
+
+test('crop keeps original pixels, shifts annotations, drops outside ones, undoable', async ({ page }) => {
+  await dropImage(page, 1200, 800);
+  await page.keyboard.press('r');
+  await drag(page, [300, 300], [500, 450]);
+  await page.keyboard.type('안쪽');
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('r');
+  await drag(page, [1000, 700], [1100, 780]);
+  await page.keyboard.type('바깥');
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  await expect(page.getByTestId('instruction')).toHaveCount(2);
+  await page.keyboard.press('c');
+  await drag(page, [250, 250], [700, 600]);
+  await expect(page.getByTestId('crop-apply')).toBeEnabled();
+  const orig = await page.evaluate(() => {
+    const ed = (window as any).snapprompt;
+    const r = ed.getState().crop;
+    const c = document.createElement('canvas');
+    c.width = 1200;
+    c.height = 800;
+    const x = c.getContext('2d')!;
+    x.drawImage(ed.currentImage.el, 0, 0);
+    return { r, px: [...x.getImageData(r.x + 20, r.y + r.h - 1, 1, 1).data] };
+  });
+  for (const [k, v] of Object.entries({ x: 250, y: 250, w: 450, h: 350 })) expect(Math.abs(orig.r[k] - v)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => (window as any).snapprompt.getState().image)).toEqual({ width: orig.r.w, height: orig.r.h });
+  await expect(page.getByTestId('instruction')).toHaveCount(1);
+  await expect(page.getByTestId('instruction').locator('textarea')).toHaveValue('안쪽');
+  // nothing left on the interaction layer (stale crop overlay regression)
+  const topInk = await page.evaluate(() => {
+    const top = document.querySelector('.upper-canvas') as HTMLCanvasElement;
+    const d = top.getContext('2d')!.getImageData(0, 0, top.width, top.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  expect(topInk).toBe(0);
+  const after = await page.evaluate(() => {
+    const ed = (window as any).snapprompt;
+    const objs = ed.canvas.getObjects();
+    const c = ed.renderFull() as HTMLCanvasElement;
+    return { n: objs.length, left: objs[0].getBoundingRect().left, px: [...c.getContext('2d')!.getImageData(20, c.height - 1, 1, 1).data] };
+  });
+  expect(after.n).toBe(1);
+  expect(Math.abs(after.left - 48)).toBeLessThanOrEqual(3); // 300 - 250, minus half stroke
+  expect(after.px).toEqual(orig.px);
+
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => page.evaluate(() => (window as any).snapprompt.getState().image)).toEqual({ width: 1200, height: 800 });
+  await expect(page.getByTestId('instruction')).toHaveCount(2);
+});
+
+test('feedback templates insert, save and persist', async ({ page }) => {
+  await dropImage(page, 800, 500);
+  await page.keyboard.press('r');
+  await drag(page, [100, 100], [300, 250]);
+  await page.keyboard.type('버튼');
+  await page.getByTestId('templates').click();
+  await page.getByRole('menuitem', { name: '여백을 줄여 주세요' }).click();
+  const ta = page.getByTestId('instruction').locator('textarea');
+  await expect(ta).toHaveValue('버튼. 여백을 줄여 주세요');
+
+  await ta.fill('헤더 높이를 48px로');
+  await page.getByTestId('templates').click();
+  await page.getByText('+ 현재 지시를 문구로 저장').click();
+  await expect(page.getByRole('menuitem').first()).toHaveText('헤더 높이를 48px로');
+  await page.reload();
+  await page.getByTestId('templates').click();
+  await expect(page.getByRole('menuitem').first()).toHaveText('헤더 높이를 48px로');
+});

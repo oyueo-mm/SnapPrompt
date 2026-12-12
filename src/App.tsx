@@ -15,7 +15,7 @@ import { captureNow, isDesktop, onDesktopCapture } from './pwa/desktop';
 import { Toolbar } from './ui/Toolbar';
 
 const TOOL_KEYS: Record<string, Tool> = {
-  v: 'select', r: 'rect', o: 'ellipse', a: 'arrow', l: 'line', p: 'pen', t: 'text',
+  v: 'select', c: 'crop', r: 'rect', o: 'ellipse', a: 'arrow', l: 'line', p: 'pen', t: 'text',
   h: 'highlight', x: 'redact', m: 'mosaic', b: 'blur', d: 'measure', i: 'eyedropper',
 };
 export { TOOL_KEYS };
@@ -184,7 +184,13 @@ export default function App() {
   useEffect(() => {
     if (!ed) return;
     return onDesktopCapture(
-      (png) => void loadFile(png),
+      (png) =>
+        void loadFile(png).then((ok) => {
+          if (!ok) return;
+          // full-monitor capture → pick the region right away (Esc keeps the whole screen)
+          ed.setTool('crop');
+          showToast({ text: '필요한 영역을 드래그한 뒤 Enter (전체를 쓰려면 Esc)' });
+        }),
       (msg) => showToast({ text: `캡처 실패: ${msg}`, kind: 'error' }),
     );
   }, [ed, loadFile, showToast]);
@@ -243,6 +249,11 @@ export default function App() {
     const down = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
+      if (e.key === 'Enter' && !mod && ed.getState().tool === 'crop' && !isTyping(e.target)) {
+        e.preventDefault();
+        void ed.applyCrop();
+        return;
+      }
       if (mod && e.key === 'Enter') {
         e.preventDefault();
         void copyAll();
