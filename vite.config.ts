@@ -4,6 +4,12 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
-  build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 800 },
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+    chunkSizeWarningLimit: 800,
+    // overlay.html: area-selection window of the desktop app
+    rollupOptions: { input: { main: 'index.html', overlay: 'overlay.html' } },
+  },
   test: { include: ['src/**/*.test.ts'], environment: 'node' },
 });

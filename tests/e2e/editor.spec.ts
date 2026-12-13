@@ -696,12 +696,14 @@ test('AgentDock: refusal, missing ACK, limits and closed panel are reported, nev
   await pop.close();
 
   pop = await openFromAgentDock(page, `target=claude&project=p-ab12cd34&return=${AD}`, 'none');
+  // own content: do not depend on the previous window's autosave having been restored (flaky in CI)
+  await annotate(pop, '무응답 시험');
   await pop.getByTestId('send-agentdock').click();
   await expect(pop.locator('.toast')).toContainText('확인 응답이 없습니다', { timeout: 20_000 });
   await expect(pop.getByTestId('send-agentdock')).toHaveText('AgentDock으로 보내기');
 
   // over the 20,000-character limit → blocked before sending
-  await pop.getByTestId('instruction').locator('textarea').fill('가'.repeat(20_001));
+  await pop.getByTestId('instruction').last().locator('textarea').fill('가'.repeat(20_001));
   await pop.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
   const before = await page.evaluate(() => (window as any).__got.length);
   await pop.getByTestId('send-agentdock').click();

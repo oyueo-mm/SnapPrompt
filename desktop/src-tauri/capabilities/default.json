@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: events only. Capture is exposed through the app's own take_capture command.",
-  "windows": ["main"],
+  "description": "Editor and area-selection overlay: events only. Capture goes through the app's own commands.",
+  "windows": ["main", "overlay"],
   "permissions": ["core:default"]
 }

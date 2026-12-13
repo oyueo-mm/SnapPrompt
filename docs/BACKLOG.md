@@ -22,7 +22,7 @@
 - [ ] PWA 실설치 검증(Windows Chrome/Edge) 후 share_target 추가
 - [ ] Windows 트레이 앱(Tauri v2) 단계:
   1. ~~스캐폴드·Windows 빌드·트레이·Ctrl+Shift+2 전체 모니터 캡처·직접 전달~~ (구현, 실기기 미검증)
-  2. 영역 선택 오버레이, 단축키 변경, 다중 모니터 선택
+  2. ~~영역 선택 오버레이, 단축키 변경, 다중 모니터 선택~~ (구현, 실기기 미검증)
   3. 단일 인스턴스, 시작 시 자동 실행(선택)
   4. ~~MSIX 패키징·CI 스모크~~ → Store 계정·앱 이름 예약(사용자) → Identity 변수 설정·제출 (`WINDOWS-DISTRIBUTION.md`)
 - [x] OCR(Tesseract.js, 지연 로딩, 자체 호스팅 데이터) → 영역 텍스트 인식·지시로 추가. 남은 것: 오프라인(PWA) 캐시, 글자 단위 선택

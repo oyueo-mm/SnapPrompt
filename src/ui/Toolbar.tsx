@@ -5,6 +5,8 @@ import { copyOriginal, exportProject, importProject, savePng } from './actions';
 import { NumField } from './NumField';
 import { OcrDialog } from './Ocr';
 import type { IRect } from '../core/crop';
+import { CaptureMenu } from './CaptureMenu';
+import { isDesktop } from '../pwa/desktop';
 import { Icon } from './icons';
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
@@ -71,6 +73,7 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
       <button className="ib" title="이미지 열기 (Ctrl+O)" onClick={() => document.getElementById('file-input')?.click()}>
         <Icon name="open" />
       </button>
+      {isDesktop() && <CaptureMenu toast={toast} />}
       <span className="sep" />
       {GROUPS.map((g, gi) => (
         <span className="grp" key={gi}>

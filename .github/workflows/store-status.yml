@@ -1,0 +1,48 @@
+name: Store status
+# Watches the Microsoft Store submission (official Submission API) and verifies what is live.
+# Opens/updates one issue labeled "store-alert" on failures, closes it when published and live.
+# Does nothing until PARTNER_CENTER_* secrets exist.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Desktop release (Windows)']
+    types: [completed]
+permissions:
+  contents: read
+  issues: write
+concurrency: store-status
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: chk
+        env: { S: '${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}' }
+        run: |
+          if [ -n "$S" ]; then echo enabled=true >> "$GITHUB_OUTPUT"; else echo "PARTNER_CENTER_* Secrets 없음: 건너뜀" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/checkout@v4
+        if: steps.chk.outputs.enabled == 'true'
+      - name: Submission status
+        if: steps.chk.outputs.enabled == 'true'
+        env:
+          PC_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          PC_CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          PC_CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+        shell: pwsh
+        run: ./desktop/store/store-api.ps1 -Action status -Out store-status.json
+      - name: Live check and alerts
+        if: steps.chk.outputs.enabled == 'true'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        shell: pwsh
+        run: ./desktop/store/store-report.ps1 -Status store-status.json
+      - name: Alert on workflow error
+        if: failure() && steps.chk.outputs.enabled == 'true'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh label create store-alert --color B60205 --force >/dev/null 2>&1 || true
+          n=$(gh issue list --label store-alert --state open --json number --jq '.[0].number')
+          msg="Store 상태 확인 워크플로 오류(인증 만료·API 장애 가능): $url"
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$msg"; else gh issue create --label store-alert --title "Microsoft Store 알림" --body "$msg"; fi
