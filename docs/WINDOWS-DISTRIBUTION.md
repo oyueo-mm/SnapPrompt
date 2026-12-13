@@ -36,15 +36,41 @@ CI 추가 검사: Windows App Certification Kit(WACK) **전체 PASS**(선택 항
 ## 업데이트·배포 자동화 (`.github/workflows/desktop-release.yml`)
 1. `desktop/src-tauri/tauri.conf.json`의 `version` 올림(Store는 버전이 증가해야 함, 4번째 자리는 항상 0)
 2. 태그 `desktop-vX.Y.Z` 푸시 → 빌드·MSIX·스모크 → GitHub **초안** 릴리스(MSIX·NSIS·SHA256)
-3. Partner Center API 비밀값(`PARTNER_CENTER_TENANT_ID/SELLER_ID/CLIENT_ID/CLIENT_SECRET`)이 있으면 `msstore publish --noCommit`로 Store 제출 **초안**까지 업로드. 최종 "제출"은 사람이 Partner Center에서 누름
-   - 비밀값 준비: Partner Center에 Entra ID 앱 연결(무료, 권한 추가) → 사용자 승인 필요. 없으면 이 단계는 건너뜀
-   - 첫 제출은 수동(API는 기존 앱의 새 제출만 지원)
+3. Store 단계(Secrets 있을 때만, 아래 "출시 후 자동 제출"): 초안 제출 → `store-production` 승인 → 인증 제출 → 인증 통과 시 자동 게시
+   - 첫 제출은 Partner Center에서(API는 기존 앱의 새 제출만 지원)
 - 설치된 앱의 업데이트는 Store가 자동 처리
 
 제출 자료: `desktop/store/` — `listing.md`(ko/en 설명·기능·검색어·runFullTrust 사유·인증 참고), `screenshots/`(1920×1080), `store-logo-300.png`. 개인정보처리방침: `public/privacy.html` → https://oyueo-mm.github.io/SnapPrompt/privacy.html
 
-## 진행 상태
-1. ~~개인 계정 생성·이름 예약~~ (2026-12-12, SnapPrompt는 선점 → SnapPrompt Studio)
-2. ~~Identity 반영·MSIX 빌드~~
-3. 첫 제출: MSIX 업로드, `runFullTrust` 사용 사유 기입(트레이·전역 단축키·화면 캡처), 개인정보 처리방침 URL(데이터 로컬 전용 문서), 연령 등급 설문 → 심사(보통 수일)
+## 진행 상태 (2026-12-13)
+1. ~~계정·이름 예약~~ (SnapPrompt 선점 → SnapPrompt Studio)
+2. ~~제출 1 초안~~: 가격 무료·속성·패키지(Validated)·목록 ko/en(설명·기능·키워드·스크린샷·300 로고)·인증 참고·runFullTrust 사유·게시 보류(지금 게시 수동) — Claude가 Chrome으로 입력
+3. 사용자: 연령 등급 IARC 약관 동의 체크·저장 → "인증을 위해 제출" → 인증 통과 후 "지금 게시"
 
+### 브라우저 업로드 방법 (첫 제출·API 불가 시)
+Chrome 자동화는 로컬 파일을 직접 고를 수 없다. 대신 `desktop.yml`을 `store_upload=true`로 workflow_dispatch → 고아 브랜치 `store-upload`에 MSIX·SHA256 → Partner Center 탭에서 JS로 `raw.githubusercontent.com` 파일을 받아 SHA256 확인 후 `input[type=file]`에 DataTransfer로 넣음(Partner Center CSP가 허용). 스크린샷·로고도 같은 방식(main의 `desktop/store/`). 끝나면 브랜치 삭제(프록시가 막아 GitHub 웹에서 삭제).
+
+## 출시 후 자동 제출 (공식 Store 제출 API, `desktop/store/store-api.ps1`)
+REST `manage.devcenter.microsoft.com` 직접 호출(msstore CLI는 초안 처리 동작이 문서화되지 않아 사용 안 함). 모두 무료.
+
+| 단계 | 어디서 | 사람 |
+|---|---|---|
+| 빌드·MSIX·스모크·WACK | `desktop.yml`(PR·main), `desktop-release.yml`(태그) | - |
+| 패키지·등록 정보 → 제출 초안 | `desktop-release.yml` store-draft (`-Action draft`) | - |
+| 인증 제출 | store-commit, 환경 `store-production` 필수 검토자(oyueo-mm) | **승인 1클릭**(최종 공개 승인) |
+| 게시 | 초안의 게시 모드를 Immediate로 → 인증 통과 시 자동 공개 | - |
+| 심사 상태·실패 원인·게시 확인 | `store-status.yml` 3시간마다 + 릴리스 후 | - |
+| 오류 알림 | `store-alert` 라벨 이슈 1개(실패 사유·인증 보고서 링크), 게시·카탈로그 반영 확인 시 자동 종료 | - |
+
+- 등록 정보 변경: `desktop/store/listing-updates.json`(있을 때만) `{"ko-kr": {"description": "...", "features": [...], "keywords": [...], "shortDescription": "..."}}` 형식, 적은 항목만 덮어씀. 출시 노트: `desktop/store/release-notes.txt`
+- 심사 실패 시: 이슈의 오류·보고서를 보고 수정 → 버전 올려 새 태그(초안이 남아 있으면 그대로 재사용)
+- 안전장치: 승인 환경에 필수 검토자가 없으면 커밋 거부, 초안 패키지 버전이 태그와 다르면 커밋 거부, 진행 중 제출이 있으면 새 초안 거부(첫 제출이 심사·게시 대기 중일 때도 거부되는 것이 정상), Store 단계는 `desktop-v*` 태그에서만 실행, `store-production` 배포는 `desktop-v*` 태그만 허용
+- 남은 위험(수용): Secrets는 저장소 수준이라 쓰기 권한자가 워크플로를 고치면 게이트를 우회할 수 있음. 현재 쓰기 권한자는 소유자 1명. 협업자를 추가하면 Secrets를 환경 비밀로 옮길 것
+- 독립 검토(2026-12-13, 별도 에이전트): 엔드포인트·토큰·패키지 필드·업로드 방식 문서와 일치. 지적된 알림 중복, 태그 외 실행, releaseNotes 속성 누락, 로캘 키 대소문자, 토큰 재시도 수정
+- 미검증: 자격 증명이 없어 API 호출 자체는 아직 실행 못 함. CI는 스크립트 구문과 공개 카탈로그 확인 로직만 검사
+
+### 일회성 설정 (사용자)
+1. Partner Center → 계정 설정 → 테넌트 관리 → "Microsoft Entra ID 만들기"(무료, 회사/학교 계정 생성: 이메일·비밀번호·본인 확인은 사용자) 또는 기존 테넌트 연결
+2. 사용자 관리 → Microsoft Entra 애플리케이션 추가 → 역할 **Manager** → 새 키(클라이언트 비밀, 최대 24개월. 만료 전 store-alert로 오류 알림)
+3. GitHub → Settings → Secrets → Actions: `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_CLIENT_ID`, `PARTNER_CENTER_CLIENT_SECRET` (`PARTNER_CENTER_SELLER_ID`는 선택). 비밀값은 사용자가 직접 입력
+- `store-production` 환경(필수 검토자 oyueo-mm)은 2026-12-13 Claude가 GitHub 웹에서 생성함

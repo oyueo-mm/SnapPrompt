@@ -6,12 +6,46 @@ on:
     branches: [main]
     paths: ['desktop/**', 'src/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
+    inputs:
+      store_upload:
+        description: 'Also put the Store MSIX on branch store-upload (for in-browser upload to Partner Center)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  store-scripts:
+    # Store API scripts can't run without Partner Center credentials; check syntax and the public catalog parsing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $bad = 0
+          Get-ChildItem desktop -Recurse -Filter *.ps1 | ForEach-Object {
+            $e = $null; [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e) | Out-Null
+            if ($e) { $bad++; $e | ForEach-Object { "::error file=$($_.Extent.File),line=$($_.Extent.StartLineNumber)::$($_.Message)" } }
+          }
+          if ($bad) { exit 1 }
+      - name: Store report against a live public app (catalog path, no issues)
+        shell: pwsh
+        run: |
+          $c = Invoke-RestMethod 'https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9N0DX20HK701&market=KR&languages=ko-kr'
+          $pkg = @($c.Products.DisplaySkuAvailabilities.Sku.Properties.Packages.PackageFullName) | Where-Object { $_ -match '_(\d+\.\d+\.\d+\.\d+)_' } | Select-Object -First 1
+          if (-not $pkg) { throw 'catalog returned no PackageFullName' }
+          $v = [regex]::Match($pkg, '_(\d+\.\d+\.\d+\.\d+)_').Groups[1].Value
+          @{ appId = '9N0DX20HK701'; submissionId = 'x'; status = 'Published'; packages = @("App_$($v)_x64.msix"); errors = @(); warnings = @(); reports = @() } | ConvertTo-Json | Set-Content t.json
+          $out = ./desktop/store/store-report.ps1 -Status t.json -NoIssues
+          $out
+          if (-not ($out -match 'live=True')) { throw 'live check failed' }
+          @{ appId = '9N0DX20HK701'; submissionId = 'y'; status = 'CertificationFailed'; packages = @('A_1.0.0.0_x64.msix'); errors = @(@{ code = 'X'; details = 'd' }); warnings = @(); reports = @() } | ConvertTo-Json -Depth 5 | Set-Content f.json
+          $out = ./desktop/store/store-report.ps1 -Status f.json -NoIssues
+          if (-not ($out -match 'need=.+')) { throw 'failure not detected' }
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -62,3 +96,24 @@ jobs:
             desktop/src-tauri/target/msix/store/*.msix
             desktop/src-tauri/target/msix/store/*.sha256
           retention-days: 14
+
+  # First Store submission must be made in Partner Center. The browser fetches the package from
+  # raw.githubusercontent.com (Partner Center allows it), so publish it on a throwaway orphan branch.
+  # The MSIX is unsigned and cannot be installed outside the Store. Delete the branch after upload.
+  store-upload:
+    needs: windows
+    if: github.event_name == 'workflow_dispatch' && inputs.store_upload
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: SnapPrompt-msix-store-unsigned, path: out }
+      - name: Push to store-upload branch
+        working-directory: out
+        run: |
+          git init -q -b store-upload
+          git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A && git commit -qm "Store upload: ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" store-upload
+          ls -l

@@ -1,14 +1,17 @@
 name: Desktop release (Windows)
 # Push a tag desktop-vX.Y.Z (matching desktop/src-tauri/tauri.conf.json "version") to:
 #  1. build the Store MSIX + NSIS and attach them, with SHA256 files, to a GitHub Release (draft)
-#  2. if Partner Center API secrets exist, upload the MSIX to a Store submission kept as DRAFT
-#     (--noCommit): a person still reviews and presses "Submit" in Partner Center.
+#  2. if Partner Center API secrets exist: draft Store submission -> approval (environment store-production)
+#     -> commit for certification -> auto publish when certified. Status/alerts: store-status.yml.
 on:
   push:
     tags: ['desktop-v*']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: windows-latest
@@ -56,28 +59,67 @@ jobs:
         shell: pwsh
         run: gh release create "${{ github.ref_name }}" (Get-ChildItem dist-desktop/*).FullName --draft --title "SnapPrompt Studio ${{ github.ref_name }}" --notes "MSIX는 Microsoft Store 제출용(미서명). NSIS 설치 파일은 미서명이라 Smart App Control이 켜진 PC에서는 차단됩니다. 설치는 Microsoft Store를 이용하세요."
 
+  # Store pipeline (official Submission API, desktop/store/store-api.ps1). Skipped until the
+  # PARTNER_CENTER_* secrets exist. Draft = reversible; commit waits for approval on the
+  # "store-production" environment (final release approval), then certification -> auto publish.
+  # Progress, failures and live-check: store-status.yml (issues labeled store-alert).
   store-draft:
     needs: build
+    if: startsWith(github.ref, 'refs/tags/desktop-v')   # only tested, versioned tags reach the Store
     runs-on: windows-latest
-    timeout-minutes: 20
-    env:
-      HAS_STORE_API: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET != '' }}
+    timeout-minutes: 30
+    outputs:
+      enabled: ${{ steps.chk.outputs.enabled }}
+      version: ${{ steps.ver.outputs.version }}
     steps:
-      - name: Skip (no Partner Center API secrets)
-        if: env.HAS_STORE_API != 'true'
-        run: echo "Store upload skipped. See docs/WINDOWS-DISTRIBUTION.md (업데이트 자동화)."
-      - uses: actions/checkout@v4
-        if: env.HAS_STORE_API == 'true'
-      - uses: actions/download-artifact@v4
-        if: env.HAS_STORE_API == 'true'
-        with: { name: desktop-release, path: dist-desktop }
-      - uses: microsoft/microsoft-store-apppublisher@v1.1
-        if: env.HAS_STORE_API == 'true'
-      - name: Upload to Store submission (draft, not committed)
-        if: env.HAS_STORE_API == 'true'
+      - id: chk
+        env: { S: '${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}' }
         shell: pwsh
         run: |
-          msstore reconfigure --tenantId ${{ secrets.PARTNER_CENTER_TENANT_ID }} --sellerId ${{ secrets.PARTNER_CENTER_SELLER_ID }} --clientId ${{ secrets.PARTNER_CENTER_CLIENT_ID }} --clientSecret ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
-          $storeId = (Get-Content desktop/msix/store.json -Raw | ConvertFrom-Json).storeId
+          $on = [bool]$env:S
+          "enabled=$($on.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          if (-not $on) { "Store 단계 건너뜀: PARTNER_CENTER_* Secrets 없음 (docs/WINDOWS-DISTRIBUTION.md)" >> $env:GITHUB_STEP_SUMMARY }
+      - uses: actions/checkout@v4
+        if: steps.chk.outputs.enabled == 'true'
+      - id: ver
+        if: steps.chk.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $v = (Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          "version=$v.0" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@v4
+        if: steps.chk.outputs.enabled == 'true'
+        with: { name: desktop-release, path: dist-desktop }
+      - name: Upload package + listing to a draft submission (not committed)
+        if: steps.chk.outputs.enabled == 'true'
+        env:
+          PC_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          PC_CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          PC_CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+        shell: pwsh
+        run: |
           $msix = (Get-ChildItem dist-desktop/*.msix | Select-Object -First 1).FullName
-          msstore publish $msix --appId $storeId --noCommit
+          $notes = if (Test-Path desktop/store/release-notes.txt) { (Get-Content desktop/store/release-notes.txt -Raw).Trim() } else { '' }
+          ./desktop/store/store-api.ps1 -Action draft -Msix $msix -ReleaseNotes $notes
+
+  store-commit:
+    needs: store-draft
+    if: needs.store-draft.outputs.enabled == 'true' && startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: store-production   # required reviewer = final release approval
+    permissions: { contents: read, actions: read }
+    steps:
+      - name: Refuse without a required reviewer on store-production
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          n=$(gh api "repos/${{ github.repository }}/environments/store-production" --jq '[.protection_rules[]? | select(.type=="required_reviewers")] | length')
+          [ "${n:-0}" -ge 1 ] || { echo "::error::store-production environment has no required reviewer; not committing"; exit 1; }
+      - uses: actions/checkout@v4
+      - name: Commit for certification (publishes automatically once certified)
+        env:
+          PC_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          PC_CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          PC_CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+        shell: pwsh
+        run: ./desktop/store/store-api.ps1 -Action commit -Version ${{ needs.store-draft.outputs.version }}
