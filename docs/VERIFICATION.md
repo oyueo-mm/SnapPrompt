@@ -23,6 +23,7 @@
 | 지시 문구 템플릿: 삽입·저장·새로고침 후 유지 | E2E | 통과 |
 | AgentDock 보내기: 정확한 origin·토큰·opener일 때만 버튼, v1 메시지·원본 해상도 PNG·합성, ACK 성공/거부/무응답, 중복 클릭, 한도 초과 차단, 패널 닫힘 | E2E (가짜 AgentDock 창) | 통과 |
 | OCR: 영어·한국어 문장 인식("Save changes", "설정을 저장했습니다"), 가린 줄은 결과에 없음, 영역 → 번호 표시+지시 추가, 사이트 밖 요청 0건 | E2E (Chrome, 합성 텍스트 이미지; 한국어는 로컬 폰트로 1회 확인) | 통과 |
+| OCR 배포본(Windows Chrome, Claude in Chrome, 합성 이미지): "Save changes"·"설정을 저장했습니다" 정확히 인식, 첫 실행 약 2.5초, 페이지에서 사이트 밖 요청 0건 / 데스크톱 MSIX CI 스모크: 영역 오버레이 표시 → Enter → 편집기 → 복사 1024×768 | 2026-12-13 | 통과 |
 
 ## 실제 서비스 붙여넣기 (Claude in Chrome, Windows Chrome, 2026-12-12, 배포본)
 | 복사 방식 / 클립보드 구성 | claude.ai 웹 | ChatGPT 웹 |
