@@ -13,7 +13,8 @@ import { PageStrip } from './ui/PageStrip';
 import { Compare } from './ui/Compare';
 import { onLaunchFiles } from './pwa/launch';
 import { watchClipboardOnFocus } from './pwa/clipboardWatch';
-import { captureNow, isDesktop, onDesktopCapture } from './pwa/desktop';
+import { isDesktop, onDesktopCapture } from './pwa/desktop';
+import { EmptyCapture } from './ui/CaptureMenu';
 import { Toolbar } from './ui/Toolbar';
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -192,10 +193,10 @@ export default function App() {
   useEffect(() => {
     if (!ed) return;
     return onDesktopCapture(
-      (png) =>
+      (png, crop) =>
         void loadFile(png).then((ok) => {
-          if (!ok) return;
-          // full-monitor capture → pick the region right away (Esc keeps the whole screen)
+          if (!ok || !crop) return;
+          // full-screen capture → pick the region right away (Esc keeps the whole screen)
           ed.setTool('crop');
           showToast({ text: '필요한 영역을 드래그한 뒤 Enter (전체를 쓰려면 Esc)' });
         }),
@@ -422,12 +423,7 @@ export default function App() {
                 <kbd>Ctrl</kbd>+<kbd>V</kbd> 스크린샷 붙여넣기
               </div>
               {isDesktop() && (
-                <div>
-                  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd>{' '}
-                  <button className="link" onClick={captureNow}>
-                    화면 캡처
-                  </button>
-                </div>
+                <EmptyCapture />
               )}
               <div className="muted">
                 또는 이미지를 끌어다 놓거나{' '}
