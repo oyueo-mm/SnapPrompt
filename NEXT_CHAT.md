@@ -6,7 +6,7 @@
 
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 
-**데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(`docs/WINDOWS-DISTRIBUTION.md`). 제출 1 초안 입력 완료(패키지·목록·옵션). 남은 것: 사용자 IARC 동의·인증 제출·지금 게시 → 이후 Store API 자동화(Entra 설정·Secrets).
+**데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(`docs/WINDOWS-DISTRIBUTION.md`). 제출 1 초안 입력 완료(패키지·목록·옵션). 남은 것: 사용자 IARC 동의·인증 제출·지금 게시 → 이후 자동화 구축 완료(store-api.ps1·store-status.yml·승인 환경 store-production), 남은 것은 사용자 Entra 테넌트·앱 키·Secrets 입력.
 
 **다음 작업:** `docs/BACKLOG.md` — 스냅·정렬 가이드, 속성 정밀 편집, 템플릿→OCR, 트레이 앱(승인 필요), 실사용 미검증 항목 `docs/VERIFICATION.md`.
 

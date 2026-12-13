@@ -17,6 +17,35 @@ concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  store-scripts:
+    # Store API scripts can't run without Partner Center credentials; check syntax and the public catalog parsing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $bad = 0
+          Get-ChildItem desktop -Recurse -Filter *.ps1 | ForEach-Object {
+            $e = $null; [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e) | Out-Null
+            if ($e) { $bad++; $e | ForEach-Object { "::error file=$($_.Extent.File),line=$($_.Extent.StartLineNumber)::$($_.Message)" } }
+          }
+          if ($bad) { exit 1 }
+      - name: Store report against a live public app (catalog path, no issues)
+        shell: pwsh
+        run: |
+          $c = Invoke-RestMethod 'https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9N0DX20HK701&market=KR&languages=ko-kr'
+          $pkg = @($c.Products.DisplaySkuAvailabilities.Sku.Properties.Packages.PackageFullName) | Where-Object { $_ -match '_(\d+\.\d+\.\d+\.\d+)_' } | Select-Object -First 1
+          if (-not $pkg) { throw 'catalog returned no PackageFullName' }
+          $v = [regex]::Match($pkg, '_(\d+\.\d+\.\d+\.\d+)_').Groups[1].Value
+          @{ appId = '9N0DX20HK701'; submissionId = 'x'; status = 'Published'; packages = @("App_$($v)_x64.msix"); errors = @(); warnings = @(); reports = @() } | ConvertTo-Json | Set-Content t.json
+          $out = ./desktop/store/store-report.ps1 -Status t.json -NoIssues
+          $out
+          if (-not ($out -match 'live=True')) { throw 'live check failed' }
+          @{ appId = '9N0DX20HK701'; submissionId = 'y'; status = 'CertificationFailed'; packages = @('A_1.0.0.0_x64.msix'); errors = @(@{ code = 'X'; details = 'd' }); warnings = @(); reports = @() } | ConvertTo-Json -Depth 5 | Set-Content f.json
+          $out = ./desktop/store/store-report.ps1 -Status f.json -NoIssues
+          if (-not ($out -match 'need=.+')) { throw 'failure not detected' }
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
