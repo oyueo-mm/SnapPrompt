@@ -26,8 +26,9 @@ function draw() {
   const [vw, vh] = view();
   if (canvas.width !== Math.round(vw * dpr)) canvas.width = Math.round(vw * dpr);
   if (canvas.height !== Math.round(vh * dpr)) canvas.height = Math.round(vh * dpr);
-  const k = canvas.width / img.width;
-  ctx.imageSmoothingEnabled = k < 1;
+  const kx = canvas.width / img.width;
+  const ky = canvas.height / img.height;
+  ctx.imageSmoothingEnabled = kx < 1;
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   const r = rect();
@@ -35,7 +36,7 @@ function draw() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     return;
   }
-  const [x, y, w, h] = [r.x * k, r.y * k, r.w * k, r.h * k];
+  const [x, y, w, h] = [r.x * kx, r.y * ky, r.w * kx, r.h * ky];
   ctx.fillRect(0, 0, canvas.width, y);
   ctx.fillRect(0, y + h, canvas.width, canvas.height - y - h);
   ctx.fillRect(0, y, x, h);
@@ -56,7 +57,11 @@ function draw() {
 async function finish(r: IRect | null) {
   if (done || !core) return;
   done = true;
-  await core.invoke('overlay_done', { rect: r ? [r.x, r.y, r.w, r.h] : null });
+  try {
+    await core.invoke('overlay_done', { rect: r ? [r.x, r.y, r.w, r.h] : null });
+  } catch {
+    done = false; // never leave a topmost window that ignores Esc
+  }
 }
 
 canvas.addEventListener('pointerdown', (e) => {

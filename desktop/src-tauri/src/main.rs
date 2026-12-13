@@ -6,6 +6,7 @@ mod settings;
 
 use std::io::Cursor;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -29,11 +30,21 @@ struct AreaSource {
     image: RgbaImage,
     png: Vec<u8>,
     main_was_visible: bool,
+    pos: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+}
+
+/// One capture at a time (a second key press while capturing or selecting is ignored).
+static BUSY: AtomicBool = AtomicBool::new(false);
+/// Bumped per capture so a late watchdog never touches a newer overlay.
+static GEN: AtomicU64 = AtomicU64::new(0);
+fn idle() {
+    BUSY.store(false, Ordering::SeqCst);
 }
 #[derive(Default)]
 struct Area(Mutex<Option<AreaSource>>);
 
-/// Current settings + the shortcuts actually registered (a key another app owns stays unregistered).
+/// Settings in effect: a key that could not be registered is "" here (the file keeps the user's choice).
 #[derive(Default)]
 struct Current(Mutex<Settings>);
 
@@ -105,19 +116,32 @@ fn deliver(app: &AppHandle, png: Vec<u8>, crop: bool) {
     *app.state::<Pending>().0.lock().unwrap() = Some(png);
     show_main(app);
     let _ = app.emit_to("main", "capture-ready", Ready { crop });
+    idle();
 }
 
 fn fail(app: &AppHandle, e: String) {
     show_main(app);
     let _ = app.emit_to("main", "capture-error", e);
+    idle();
+}
+
+/// Overlay gone (done, Alt+F4, crash): drop the frozen screenshot and bring the editor back if it was open.
+fn overlay_closed(app: &AppHandle) {
+    if let Some(src) = app.state::<Area>().0.lock().unwrap().take() {
+        if src.main_was_visible {
+            show_main(app);
+        }
+    }
+    idle();
 }
 
 /// Hide our window (so it is not in the shot), capture, then either open the area overlay or hand
 /// the whole screen to the editor.
 fn capture(app: &AppHandle, kind: Kind) {
-    if app.get_webview_window("overlay").is_some() {
-        return; // already selecting
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return; // already capturing or selecting
     }
+    let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let app = app.clone();
     std::thread::spawn(move || {
         let win = app.get_webview_window("main");
@@ -144,8 +168,21 @@ fn capture(app: &AppHandle, kind: Kind) {
             let pos = PhysicalPosition::new(m.x().map_err(|e| e.to_string())?, m.y().map_err(|e| e.to_string())?);
             let size = PhysicalSize::new(img.width(), img.height());
             let png = encode_png(&img)?;
-            *app.state::<Area>().0.lock().unwrap() = Some(AreaSource { image: img, png, main_was_visible: was_visible });
-            open_overlay(&app, pos, size).map_err(|e| e.to_string())
+            *app.state::<Area>().0.lock().unwrap() =
+                Some(AreaSource { image: img, png, main_was_visible: was_visible, pos, size });
+            open_overlay(&app, pos, size).map_err(|e| e.to_string())?;
+            // the page shows the window once the screenshot is painted; if it never does, give up
+            std::thread::sleep(Duration::from_secs(5));
+            if GEN.load(Ordering::SeqCst) != gen {
+                return Ok(());
+            }
+            if let Some(w) = app.get_webview_window("overlay") {
+                if !w.is_visible().unwrap_or(true) {
+                    let _ = w.destroy();
+                    return Err("영역 선택 창을 표시하지 못했습니다".into());
+                }
+            }
+            Ok(())
         })();
         if let Err(e) = result {
             *app.state::<Area>().0.lock().unwrap() = None;
@@ -171,8 +208,17 @@ fn open_overlay(app: &AppHandle, pos: PhysicalPosition<i32>, size: PhysicalSize<
     Ok(())
 }
 
+fn only(window: &tauri::Window, label: &str) -> Result<(), String> {
+    if window.label() == label {
+        Ok(())
+    } else {
+        Err("허용되지 않은 창입니다".into())
+    }
+}
+
 #[tauri::command]
-fn take_capture(pending: State<'_, Pending>) -> Result<Response, String> {
+fn take_capture(window: tauri::Window, pending: State<'_, Pending>) -> Result<Response, String> {
+    only(&window, "main")?;
     pending
         .0
         .lock()
@@ -183,7 +229,8 @@ fn take_capture(pending: State<'_, Pending>) -> Result<Response, String> {
 }
 
 #[tauri::command]
-fn overlay_image(area: State<'_, Area>) -> Result<Response, String> {
+fn overlay_image(window: tauri::Window, area: State<'_, Area>) -> Result<Response, String> {
+    only(&window, "overlay")?;
     area.0
         .lock()
         .unwrap()
@@ -193,30 +240,44 @@ fn overlay_image(area: State<'_, Area>) -> Result<Response, String> {
 }
 
 #[tauri::command]
-fn overlay_ready(app: AppHandle) {
-    if let Some(w) = app.get_webview_window("overlay") {
+fn overlay_ready(app: AppHandle, window: tauri::Window) -> Result<(), String> {
+    only(&window, "overlay")?;
+    let geom = app.state::<Area>().0.lock().unwrap().as_ref().map(|a| (a.pos, a.size));
+    if let (Some(w), Some((pos, size))) = (app.get_webview_window("overlay"), geom) {
+        // again, after any DPI change from moving to another monitor while hidden
+        let _ = w.set_position(pos);
+        let _ = w.set_size(size);
         let _ = w.show();
         let _ = w.set_focus();
     }
+    Ok(())
 }
 
 /// `rect` = [x, y, w, h] in screenshot pixels; `None` = cancelled (Esc).
 #[tauri::command]
-fn overlay_done(app: AppHandle, rect: Option<[u32; 4]>) -> Result<(), String> {
+fn overlay_done(app: AppHandle, window: tauri::Window, rect: Option<[u32; 4]>) -> Result<(), String> {
+    only(&window, "overlay")?;
     let src = app.state::<Area>().0.lock().unwrap().take();
     if let Some(w) = app.get_webview_window("overlay") {
         let _ = w.destroy();
     }
-    let Some(src) = src else { return Err("선택할 캡처가 없습니다".into()) };
+    let Some(src) = src else {
+        fail(&app, "선택할 캡처가 없습니다".into());
+        return Ok(());
+    };
     match rect.and_then(|r| settings::clamp_rect(r, src.image.width(), src.image.height())) {
         Some([x, y, w, h]) => {
             let part = imageops::crop_imm(&src.image, x, y, w, h).to_image();
-            deliver(&app, encode_png(&part)?, false);
+            match encode_png(&part) {
+                Ok(png) => deliver(&app, png, false),
+                Err(e) => fail(&app, e),
+            }
         }
         None => {
             if src.main_was_visible {
                 show_main(&app);
             }
+            idle();
         }
     }
     Ok(())
@@ -234,14 +295,18 @@ fn get_settings(cur: State<'_, Current>) -> Settings {
 
 /// Validate, re-register both shortcuts, save. On a registration failure the previous shortcuts stay.
 #[tauri::command]
-fn set_settings(app: AppHandle, next: Settings) -> Result<Settings, String> {
+fn set_settings(app: AppHandle, window: tauri::Window, next: Settings) -> Result<Settings, String> {
+    only(&window, "main")?;
     next.validate()?;
     let prev = app.state::<Current>().0.lock().unwrap().clone();
     if let Err(e) = register(&app, &next) {
         let _ = register(&app, &prev);
         return Err(e);
     }
-    settings::save(&app, &next)?;
+    if let Err(e) = settings::save(&app, &next) {
+        let _ = register(&app, &prev);
+        return Err(e);
+    }
     *app.state::<Current>().0.lock().unwrap() = next.clone();
     update_tray(&app, &next);
     Ok(next)
@@ -253,16 +318,37 @@ fn parse(s: &str) -> Result<Shortcut, String> {
 
 /// Unregister ours and register the given pair; a key another app owns is reported by name.
 fn register(app: &AppHandle, s: &Settings) -> Result<(), String> {
+    let (_, failed) = register_each(app, s);
+    match failed.first() {
+        None => Ok(()),
+        Some(label) => {
+            let accel = if *label == "영역 캡처" { &s.area } else { &s.full };
+            Err(format!("{label} 단축키 {}를 등록할 수 없습니다 (다른 앱이 사용 중일 수 있음)", settings::label(accel)))
+        }
+    }
+}
+
+/// Register each key on its own: returns the settings that actually work ("" for a key that
+/// failed) and the names of the failed ones.
+fn register_each(app: &AppHandle, s: &Settings) -> (Settings, Vec<&'static str>) {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
-    for (label, accel) in [("영역 캡처", &s.area), ("전체 화면 캡처", &s.full)] {
+    let mut ok = s.clone();
+    let mut failed = Vec::new();
+    for (label, accel) in [("영역 캡처", s.area.as_str()), ("전체 화면 캡처", s.full.as_str())] {
         if accel.is_empty() {
             continue;
         }
-        gs.register(parse(accel)?)
-            .map_err(|_| format!("{label} 단축키 {}를 등록할 수 없습니다 (다른 앱이 사용 중일 수 있음)", settings::label(accel)))?;
+        if parse(accel).and_then(|sc| gs.register(sc).map_err(|e| e.to_string())).is_err() {
+            failed.push(label);
+            if label == "영역 캡처" {
+                ok.area.clear();
+            } else {
+                ok.full.clear();
+            }
+        }
     }
-    Ok(())
+    (ok, failed)
 }
 
 fn update_tray(app: &AppHandle, s: &Settings) {
@@ -309,13 +395,10 @@ fn main() {
         ])
         .setup(|app| {
             let handle = app.handle();
-            let mut s = settings::load(handle);
-            if let Err(e) = register(handle, &s) {
-                // another app owns a key: keep running, the tray menu still captures
-                eprintln!("global shortcut unavailable: {e}");
-                if register(handle, &Settings::default()).is_ok() {
-                    s = Settings { monitor: s.monitor, ..Settings::default() };
-                }
+            // a key another app owns stays off (the tray menu still captures); the file keeps the choice
+            let (s, failed) = register_each(handle, &settings::load(handle));
+            if !failed.is_empty() {
+                eprintln!("global shortcut unavailable: {failed:?}");
             }
             *app.state::<Current>().0.lock().unwrap() = s.clone();
             let area = MenuItem::with_id(app, "area", settings::menu_text("영역 캡처", &s.area), true, None::<&str>)?;
@@ -346,11 +429,13 @@ fn main() {
         })
         .on_window_event(|window, event| {
             // closing the editor keeps the app in the tray so the shortcuts keep working
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
+            match event {
+                WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
                     api.prevent_close();
                     let _ = window.hide();
                 }
+                WindowEvent::Destroyed if window.label() == "overlay" => overlay_closed(window.app_handle()),
+                _ => {}
             }
         })
         .run(tauri::generate_context!())

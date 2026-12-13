@@ -1,5 +1,7 @@
 //! Capture settings (shortcuts, monitor mode) saved as JSON in the app config folder, plus the
 //! small pure helpers the capture code uses (unit-tested below).
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
@@ -34,7 +36,7 @@ const MODS: [&str; 4] = ["Ctrl", "Alt", "Shift", "Super"];
 impl Settings {
     pub fn validate(&self) -> Result<(), String> {
         for a in [&self.area, &self.full] {
-            if !a.is_empty() && !valid_accel(a) {
+            if !a.is_empty() && !(valid_accel(a) && tauri_plugin_global_shortcut::Shortcut::from_str(a).is_ok()) {
                 return Err(format!("사용할 수 없는 단축키입니다: {}", label(a)));
             }
         }
@@ -62,7 +64,7 @@ pub fn valid_accel(a: &str) -> bool {
         last = Some(i);
     }
     let strong = mods.iter().any(|m| *m != "Shift");
-    let lone_ok = *key == "PrintScreen" || key.strip_prefix('F').and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| (13..=24).contains(&n));
+    let lone_ok = *key == "PrintScreen" || matches!(key.strip_prefix('F'), Some(n) if !n.starts_with('0') && n.parse::<u8>().is_ok_and(|n| (13..=24).contains(&n)));
     (strong || lone_ok) && !(mods.contains(&"Ctrl") && mods.contains(&"Alt") && *key == "Delete")
 }
 
@@ -128,7 +130,6 @@ pub fn save(app: &AppHandle, s: &Settings) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::str::FromStr;
 
     #[test]
     fn accelerators() {
@@ -150,6 +151,8 @@ mod tests {
         assert!(d.validate().is_ok());
         assert!(Settings { full: d.area.clone(), ..d.clone() }.validate().is_err());
         assert!(Settings { full: String::new(), ..d.clone() }.validate().is_ok());
+        assert!(Settings { area: "Ctrl+Bogus".into(), ..d.clone() }.validate().is_err());
+        assert!(!valid_accel("F013"));
         let partial: Settings = serde_json::from_str(r#"{"monitor":"all"}"#).unwrap();
         assert_eq!(partial, Settings { monitor: MonitorMode::All, ..d });
     }
