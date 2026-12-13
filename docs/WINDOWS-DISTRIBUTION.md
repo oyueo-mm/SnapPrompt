@@ -43,8 +43,16 @@ CI 추가 검사: Windows App Certification Kit(WACK) **전체 PASS**(선택 항
 
 제출 자료: `desktop/store/` — `listing.md`(ko/en 설명·기능·검색어·runFullTrust 사유·인증 참고), `screenshots/`(1920×1080), `store-logo-300.png`. 개인정보처리방침: `public/privacy.html` → https://oyueo-mm.github.io/SnapPrompt/privacy.html
 
-## 진행 상태
-1. ~~개인 계정 생성·이름 예약~~ (2026-12-12, SnapPrompt는 선점 → SnapPrompt Studio)
-2. ~~Identity 반영·MSIX 빌드~~
-3. 첫 제출: MSIX 업로드, `runFullTrust` 사용 사유 기입(트레이·전역 단축키·화면 캡처), 개인정보 처리방침 URL(데이터 로컬 전용 문서), 연령 등급 설문 → 심사(보통 수일)
+## 진행 상태 (2026-12-13)
+1. ~~계정·이름 예약~~ (SnapPrompt 선점 → SnapPrompt Studio)
+2. ~~제출 1 초안~~: 가격 무료·속성·패키지(Validated)·목록 ko/en(설명·기능·키워드·스크린샷·300 로고)·인증 참고·runFullTrust 사유·게시 보류(지금 게시 수동) — Claude가 Chrome으로 입력
+3. 사용자: 연령 등급 IARC 약관 동의 체크·저장 → "인증을 위해 제출" → 인증 통과 후 "지금 게시"
 
+### 브라우저 업로드 방법 (첫 제출·API 불가 시)
+Chrome 자동화는 로컬 파일을 직접 고를 수 없다. 대신 `desktop.yml`을 `store_upload=true`로 workflow_dispatch → 고아 브랜치 `store-upload`에 MSIX·SHA256 → Partner Center 탭에서 JS로 `raw.githubusercontent.com` 파일을 받아 SHA256 확인 후 `input[type=file]`에 DataTransfer로 넣음(Partner Center CSP가 허용). 스크린샷·로고도 같은 방식(main의 `desktop/store/`). 끝나면 브랜치 삭제(프록시가 막아 GitHub 웹에서 삭제).
+
+## 출시 후 자동 제출 (Store 제출 API)
+- 조건: 첫 제출(연령 등급 포함)을 Partner Center에서 마친 뒤에만 API 사용 가능
+- 인증: Partner Center 계정에 Entra ID 테넌트 연결(무료, 전역 관리자) → Entra 앱 추가·Manager 역할 → Tenant ID·Client ID·키
+- GitHub Secrets: `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_SELLER_ID`, `PARTNER_CENTER_CLIENT_ID`, `PARTNER_CENTER_CLIENT_SECRET` — 비밀값 입력은 사용자가 직접(Claude는 키를 입력하지 않음)
+- 이후: 버전 올림 → 태그 `desktop-vX.Y.Z` → 빌드·스모크·MSIX → `msstore publish --noCommit`(제출 초안) → 사용자가 Partner Center에서 제출

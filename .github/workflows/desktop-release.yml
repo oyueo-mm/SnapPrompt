@@ -80,4 +80,4 @@ jobs:
           msstore reconfigure --tenantId ${{ secrets.PARTNER_CENTER_TENANT_ID }} --sellerId ${{ secrets.PARTNER_CENTER_SELLER_ID }} --clientId ${{ secrets.PARTNER_CENTER_CLIENT_ID }} --clientSecret ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
           $storeId = (Get-Content desktop/msix/store.json -Raw | ConvertFrom-Json).storeId
           $msix = (Get-ChildItem dist-desktop/*.msix | Select-Object -First 1).FullName
-          msstore publish $msix --appId $storeId --noCommit
+          msstore publish --inputFile $msix --appId $storeId --noCommit
