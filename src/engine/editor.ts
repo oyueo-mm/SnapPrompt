@@ -1096,6 +1096,34 @@ export class Editor {
     }
   }
 
+  /**
+   * Region of the current image as the user sees it in exports (redactions applied), at original
+   * resolution — for OCR, so text hidden with 가리기 is never read back out.
+   */
+  renderRegion(r: IRect): HTMLCanvasElement | null {
+    const full = this.renderFull();
+    if (!full || r.w < 1 || r.h < 1) return null;
+    const c = document.createElement('canvas');
+    c.width = r.w;
+    c.height = r.h;
+    c.getContext('2d')!.drawImage(full, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    return c;
+  }
+
+  /** Numbered rectangle around `r` (image px) with its instruction text; leaves crop mode. */
+  addNumberedRect(r: IRect, text: string) {
+    if (this.state.tool === 'crop') this.setTool('select');
+    const { color, strokeWidth } = this.state.style;
+    const o = new Rect({ left: r.x, top: r.y, width: r.w, height: r.h, fill: '', stroke: color, strokeWidth, role: 'shape', sid: uid(), numbered: true });
+    this.canvas.add(o);
+    o.setCoords();
+    this.set({ instructions: [...this.state.instructions, { id: uid(), objectId: o.sid!, text }] });
+    this.commit();
+    this.canvas.requestRenderAll();
+    this.onCreated(o.sid!);
+    return o.sid!;
+  }
+
   /** Render any page at original resolution (live page uses the main canvas). */
   async renderPage(i: number): Promise<HTMLCanvasElement | null> {
     if (i === this.pageIndex) return this.renderFull();

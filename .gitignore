@@ -6,4 +6,5 @@ playwright-report/
 .DS_Store
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
+public/ocr/
 *.tsbuildinfo

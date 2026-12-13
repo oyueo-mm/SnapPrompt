@@ -25,7 +25,7 @@
   2. ~~영역 선택 오버레이, 단축키 변경, 다중 모니터 선택~~ (구현, 실기기 미검증)
   3. 단일 인스턴스, 시작 시 자동 실행(선택)
   4. ~~MSIX 패키징·CI 스모크~~ → Store 계정·앱 이름 예약(사용자) → Identity 변수 설정·제출 (`WINDOWS-DISTRIBUTION.md`)
-- [ ] OCR(Tesseract.js fast, 지연 로딩) 스파이크 → 이미지 내 텍스트 선택 (`research/ocr-templates.md`)
+- [x] OCR(Tesseract.js, 지연 로딩, 자체 호스팅 데이터) → 영역 텍스트 인식·지시로 추가. 남은 것: 오프라인(PWA) 캐시, 글자 단위 선택
 - [ ] AgentDock postMessage 핸드오프 (`AGENTDOCK.md` 3단계)
 - [ ] 흐름 연결: 캡처→편집→AI 전달→완료 확인(새 캡처를 다음 이미지로)→전후 비교
 - [ ] 대용량(8K+) 이미지 메모리·성능 측정
