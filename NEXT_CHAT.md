@@ -2,12 +2,12 @@
 
 **상태 (2026-12-12):** Phase 1 배포, Phase 2·3 일부. 배포: https://oyueo-mm.github.io/SnapPrompt/ · 요구사항 대비 `docs/REQUIREMENTS.md`
 
-**최근:** AgentDock으로 보내기(v1, ACK 제안, `src/core/agentdock.ts`·`src/ui/agentdock.ts`), 자르기·문구 템플릿. 설치·서명(MSIX)은 별도 스레드 담당.
+**최근:** 데스크톱 영역 캡처 오버레이(`overlay.html`, `src/overlay/`), 단축키 변경·모니터 설정(`desktop/src-tauri/src/settings.rs`, `src/ui/CaptureMenu.tsx`), AgentDock ACK(0.8.0) 호환. 설치·서명(MSIX)은 별도 스레드 담당.
 
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 
 **데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(MSIX, `docs/WINDOWS-DISTRIBUTION.md`, `desktop/msix/`, 제출 자료 `desktop/store/`). Partner Center 제출 1 초안: 가격·속성 입력됨. 남은 것: 사용자 패키지·스크린샷 업로드, 연령 등급, 목록 입력, 제출.
 
-**다음 작업:** `docs/BACKLOG.md` — 스냅·정렬 가이드, 속성 정밀 편집, 템플릿→OCR, 트레이 앱(승인 필요), 실사용 미검증 항목 `docs/VERIFICATION.md`.
+**다음 작업:** OCR(Tesseract.js, 로컬 데이터, `docs/research/ocr-templates.md`), 실사용 미검증 항목 `docs/VERIFICATION.md`.
 
 **주의:** Fabric v7 기본 origin=center (shapes.ts에서 left/top으로 고정). StrictMode 사용 안 함(Fabric 이중 초기화). 모자이크/흐림은 모듈 전역 소스 이미지 사용 → 오프스크린 렌더 시 교체.

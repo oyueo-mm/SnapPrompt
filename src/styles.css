@@ -164,3 +164,15 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .send-ad.sent { border-color: #30a46c; color: #30a46c; }
 .send-ad.stale { border-color: #f76b15; color: #f76b15; }
 .send-ad:disabled { opacity: .6; }
+
+.menu.left { right: auto; left: 0; }
+.menu .muted { float: right; margin-left: 12px; }
+.capture-settings { background: var(--bar); border: 1px solid var(--line); padding: 12px 14px; width: 360px; box-shadow: 0 10px 30px rgba(0,0,0,.3); display: grid; gap: 8px; }
+.capture-settings .keyfield { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 2px 8px; }
+.capture-settings .keyfield input { font: inherit; padding: 3px 6px; cursor: pointer; }
+.capture-settings .keyfield .err { grid-column: 2; }
+.capture-settings fieldset { border: 1px solid var(--line); margin: 0; padding: 4px 8px 6px; display: grid; gap: 2px; }
+.capture-settings p { margin: 0; font-size: 12px; }
+.capture-settings .err { color: #e5484d; font-style: normal; font-size: 12px; }
+.capture-settings .row-end { display: flex; gap: 6px; }
+.capture-settings .grow { flex: 1; }

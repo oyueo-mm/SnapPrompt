@@ -7,3 +7,4 @@
 - Pages 활성화 API(`POST /repos/.../pages`)는 Claude 프록시에서 403 → Claude in Chrome으로 Settings > Pages > Source = GitHub Actions 설정 (2026-12-12 성공).
 - `allPages()`는 호출마다 새 객체를 만든다 → `indexOf`로 위치를 찾지 말고 인덱스를 함께 들고 다닐 것 (연속 복사 '렌더링 실패' 버그, Chrome 실검증에서 발견)
 - Fabric `after:render`은 위쪽(상호작용) 캔버스에도 발생하고 renderAll이 그 캔버스를 지우지 않는다 → 오버레이는 `ctx === canvas.getContext()`일 때만 그릴 것 (자르기 잔상, Chrome 실검증에서만 재현)
+- E2E에서 두 번째 창이 첫 창의 자동 저장 복원에 기대면 CI에서 간헐 실패(60초 타임아웃) → 각 창은 자기 내용을 직접 만들 것
