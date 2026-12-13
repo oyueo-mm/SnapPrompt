@@ -8,6 +8,6 @@
 
 **데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(MSIX, `docs/WINDOWS-DISTRIBUTION.md`, `desktop/msix/`, 제출 자료 `desktop/store/`). Partner Center 제출 1 초안: 가격·속성 입력됨. 남은 것: 사용자 패키지·스크린샷 업로드, 연령 등급, 목록 입력, 제출.
 
-**다음 작업:** `docs/BACKLOG.md` — 스냅·정렬 가이드, 속성 정밀 편집, 템플릿→OCR, 트레이 앱(승인 필요), 실사용 미검증 항목 `docs/VERIFICATION.md`.
+**다음 작업:** OCR 후속(PWA 오프라인 캐시, 실제 UI 캡처 정확도), 실사용 미검증 항목 `docs/VERIFICATION.md`.
 
 **주의:** Fabric v7 기본 origin=center (shapes.ts에서 left/top으로 고정). StrictMode 사용 안 함(Fabric 이중 초기화). 모자이크/흐림은 모듈 전역 소스 이미지 사용 → 오프스크린 렌더 시 교체.

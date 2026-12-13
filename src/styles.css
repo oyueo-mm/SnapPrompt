@@ -164,3 +164,8 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .send-ad.sent { border-color: #30a46c; color: #30a46c; }
 .send-ad.stale { border-color: #f76b15; color: #f76b15; }
 .send-ad:disabled { opacity: .6; }
+.ocr { background: var(--bar); border: 1px solid var(--line); padding: 12px 14px; width: 520px; max-width: 92vw; box-shadow: 0 10px 30px rgba(0,0,0,.3); display: grid; gap: 8px; }
+.ocr textarea { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; }
+.ocr .row-end { display: flex; gap: 6px; align-items: center; }
+.ocr .grow { flex: 1; }
+.ocr .err { color: #e5484d; font-style: normal; }

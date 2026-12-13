@@ -3,6 +3,8 @@ import type { Tool } from '../core/types';
 import type { Editor, EditorState, Toast } from '../engine/editor';
 import { copyOriginal, exportProject, importProject, savePng } from './actions';
 import { NumField } from './NumField';
+import { OcrDialog } from './Ocr';
+import type { IRect } from '../core/crop';
 import { Icon } from './icons';
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
@@ -41,6 +43,8 @@ interface Props {
 
 export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen, togglePanel, toast, clipWatch, setClipWatch }: Props) {
   const [menu, setMenu] = useState(false);
+  const [ocr, setOcr] = useState<IRect | null>(null);
+  const wholeImage = () => (ed.currentImage ? { x: 0, y: 0, w: ed.currentImage.width, h: ed.currentImage.height } : null);
   const projInput = useRef<HTMLInputElement>(null);
   const sel = state.selection;
   const color = sel?.color ?? state.style.color;
@@ -136,6 +140,9 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
           <button className="txtbtn" disabled={!state.crop} onClick={() => void ed.applyCrop()} data-testid="crop-apply">
             적용 (Enter)
           </button>
+          <button className="txtbtn" disabled={!state.crop} onClick={() => setOcr(state.crop)} data-testid="crop-ocr" title="선택 영역의 글자를 이 기기에서 인식">
+            텍스트 인식
+          </button>
           <button className="txtbtn" onClick={() => ed.setTool('select')}>
             취소 (Esc)
           </button>
@@ -205,6 +212,9 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
             <button role="menuitem" disabled={!state.image} onClick={() => void savePng(ed, toast, true)}>
               지시문 포함 PNG 저장
             </button>
+            <button role="menuitem" disabled={!state.image} onClick={() => setOcr(wholeImage())} data-testid="menu-ocr">
+              텍스트 인식 (이미지 전체)
+            </button>
             <button role="menuitem" onClick={() => void exportProject(ed)}>
               프로젝트 파일 저장
             </button>
@@ -253,6 +263,7 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
           if (f) importProject(ed, f).catch((err) => toast({ text: String(err.message ?? err), kind: 'error' }));
         }}
       />
+      {ocr && <OcrDialog ed={ed} rect={ocr} onClose={() => setOcr(null)} toast={toast} />}
     </header>
   );
 }

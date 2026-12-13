@@ -19,3 +19,4 @@
 | 2026-12-12 | 여러 이미지 결합이 캔버스 한도(32767px/268M px)를 넘으면 축소하지 않고 연속 복사·이미지별 저장으로 안내 | 원본 해상도 원칙 유지 |
 | 2026-12-12 | 데스크톱 1단계: Tauri v2 + global-shortcut + xcap, 캡처는 `take_capture` 명령으로 PNG 바이트 직접 전달(클립보드 미사용), 미서명 NSIS(현재 사용자 설치), Windows 빌드는 GitHub Actions. Tauri CLI는 루트 의존성에 넣지 않고 버전 고정 npx로 실행 | 사용자 선택(무료·미서명). 웹 번들·CI 영향 최소화 |
 | 2026-12-12 | Windows 배포: Microsoft Store용 MSIX(Store 서명)로 Smart App Control 대응. SDK 내장 MakeAppx 사용, 새 의존성 없음 | 한국 개인은 Artifact Signing 불가, SignPath는 OSI 라이선스 필요, 상용 인증서 유료. 상세 `docs/WINDOWS-DISTRIBUTION.md` |
+| 2026-12-13 | OCR: `tesseract.js` 7(Apache-2.0) + `@tesseract.js-data/kor·eng` 4.0.0_best_int(개발 의존성). 빌드 전 `scripts/copy-ocr.mjs`가 워커·LSTM 코어 3종·언어 데이터를 `public/ocr/`로 복사(약 15.6MiB, 처음 사용할 때만 내려받음). CDN 사용 안 함. 인식은 내보내기 렌더(가리기 적용) 기준 | 서버·유료 API 없이 기기 안에서 한국어 인식. 가린 글자가 지시문으로 새지 않게 |
