@@ -37,7 +37,7 @@ if ($need) {
   $body = (@($marker, "**$need**", "") + $sum + @("", "실행: $run")) -join "`n"
   if ($open) {
     $seen = gh issue view $open --json body,comments --jq '[.body] + [.comments[].body] | join("\n")'
-    if ($seen -notlike "*$marker*") { $body | gh issue comment $open --body-file - }
+    if ((@($seen) -join "`n") -notlike "*$marker*") { $body | gh issue comment $open --body-file - }
   } else { $body | gh issue create --label store-alert --title "Microsoft Store 알림" --body-file - }
 } elseif ($open -and $s.status -eq 'Published' -and $live) {
   gh issue close $open --comment "$version 게시와 스토어 카탈로그 반영을 확인해 닫습니다. $run"

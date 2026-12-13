@@ -18,9 +18,14 @@ foreach ($n in 'PC_TENANT_ID', 'PC_CLIENT_ID', 'PC_CLIENT_SECRET') {
   if (-not [Environment]::GetEnvironmentVariable($n)) { throw "missing env $n (GitHub Secret PARTNER_CENTER_*)" }
 }
 
-$tok = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$($env:PC_TENANT_ID)/oauth2/token" -Body @{
-  grant_type = 'client_credentials'; client_id = $env:PC_CLIENT_ID; client_secret = $env:PC_CLIENT_SECRET
-  resource = 'https://manage.devcenter.microsoft.com'
+for ($i = 1; ; $i++) {
+  try {
+    $tok = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$($env:PC_TENANT_ID)/oauth2/token" -Body @{
+      grant_type = 'client_credentials'; client_id = $env:PC_CLIENT_ID; client_secret = $env:PC_CLIENT_SECRET
+      resource = 'https://manage.devcenter.microsoft.com'
+    }
+    break
+  } catch { if ($i -ge 3) { throw "token request failed (expired client secret?): $($_.ErrorDetails.Message)" }; Start-Sleep -Seconds 15 }
 }
 $H = @{ Authorization = "Bearer $($tok.access_token)" }
 function Api([string]$Method, [string]$Path, $Body) {
@@ -56,14 +61,15 @@ switch ($Action) {
     # Final approval is the GitHub environment gate before "commit"; after certification it goes live without another click.
     $sub.targetPublishMode = 'Immediate'
     $upd = "$root/desktop/store/listing-updates.json"
-    $edits = if (Test-Path $upd) { Get-Content $upd -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
+    $edits = @{}   # keys lower-cased to match the API's locale keys (ko-kr, en-us)
+    if (Test-Path $upd) { (Get-Content $upd -Raw | ConvertFrom-Json -AsHashtable).GetEnumerator() | ForEach-Object { $edits[$_.Key.ToLower()] = $_.Value } }
     foreach ($lang in $sub.listings.PSObject.Properties.Name) {
       $bl = $sub.listings.$lang.baseListing
-      $e = $edits[$lang]; if (-not $e) { $e = $edits[$lang.Split('-')[0]] }
+      $e = $edits[$lang.ToLower()]; if (-not $e) { $e = $edits[$lang.Split('-')[0].ToLower()] }
       foreach ($k in 'description', 'shortDescription', 'features', 'keywords', 'title') {
-        if ($e -and $e.ContainsKey($k)) { $bl.$k = $e[$k] }
+        if ($e -and $e.ContainsKey($k)) { $bl | Add-Member -NotePropertyName $k -NotePropertyValue $e[$k] -Force }
       }
-      if ($ReleaseNotes) { $bl.releaseNotes = $ReleaseNotes }
+      if ($ReleaseNotes) { $bl | Add-Member -NotePropertyName releaseNotes -NotePropertyValue $ReleaseNotes -Force }
     }
     $sub = Api PUT "/submissions/$($sub.id)" $sub
     $zip = Join-Path ([IO.Path]::GetTempPath()) "store-$($sub.id).zip"
@@ -91,8 +97,8 @@ switch ($Action) {
       $sub = Api GET "/submissions/$($p.id)"
       $r.submissionId = $p.id; $r.status = $s.status
       $r.packages = @($sub.applicationPackages | Where-Object { $_.fileStatus -ne 'PendingDelete' } | ForEach-Object { $_.fileName })
-      $r.errors = @($s.statusDetails.errors); $r.warnings = @($s.statusDetails.warnings)
-      $r.reports = @($s.statusDetails.certificationReports)
+      $r.errors = @($s.statusDetails.errors | Where-Object { $_ }); $r.warnings = @($s.statusDetails.warnings | Where-Object { $_ })
+      $r.reports = @($s.statusDetails.certificationReports | Where-Object { $_ })
     } elseif ($r.lastPublished) {
       $r.submissionId = $r.lastPublished; $r.status = 'Published'
       $sub = Api GET "/submissions/$($r.lastPublished)"
