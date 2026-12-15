@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 
 const SIZES = (process.env.SIZES ?? '3840x2160,7680x4320,10240x5760').split(',').map((s) => s.split('x').map(Number));
 const port = 4179;
-const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 1500));
 const chrome = process.env.CHROME_PATH || (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
 const browser = await chromium.launch(chrome ? { executablePath: chrome } : {});

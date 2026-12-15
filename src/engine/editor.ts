@@ -17,6 +17,7 @@ import {
 import { History } from '../core/history';
 import { lines, snapBox } from '../core/snap';
 import { dragRect, intersects, type IRect } from '../core/crop';
+import { align, type AlignOp, canAlign } from '../core/align';
 import { formatMeasurement, move, numberMap, prune, uid } from '../core/instructions';
 import type { Instruction, Style, Tool } from '../core/types';
 import { drawBadges, flatten } from './badges';
@@ -782,17 +783,30 @@ export class Editor {
   setBox(patch: Partial<{ x: number; y: number; w: number; h: number }>) {
     const o = this.canvas.getActiveObject();
     if (!o || this.canvas.getActiveObjects().length !== 1) return;
-    let br = o.getBoundingRect();
-    // bounding box includes a (possibly non-scaling) stroke, so refine the scale a few times
-    for (let k = 0; k < 4 && !(o instanceof IText); k++) {
-      if (patch.w && patch.w > 0 && br.width > 0) o.set({ scaleX: (o.scaleX ?? 1) * (patch.w / br.width) });
-      if (patch.h && patch.h > 0 && br.height > 0) o.set({ scaleY: (o.scaleY ?? 1) * (patch.h / br.height) });
-      o.setCoords();
-      br = o.getBoundingRect();
-      if ((!patch.w || Math.abs(br.width - patch.w) < 0.5) && (!patch.h || Math.abs(br.height - patch.h) < 0.5)) break;
-    }
-    o.set({ left: o.left + ((patch.x ?? br.left) - br.left), top: o.top + ((patch.y ?? br.top) - br.top) });
-    o.setCoords();
+    fitBox(o, patch);
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.syncSelection();
+  }
+
+  /** Align, distribute or size-match the selected objects (first selected = size reference). */
+  alignSelection(op: AlignOp) {
+    const objs = this.canvas.getActiveObjects();
+    if (!canAlign(objs.length, op)) return;
+    this.canvas.discardActiveObject(); // work in canvas coordinates, not selection-relative ones
+    const boxes = objs.map((o) => {
+      const r = o.getBoundingRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    });
+    align(boxes, op).forEach((c, i) => {
+      const o = objs[i];
+      if ((c.w || c.h) && !(o instanceof IText)) fitBox(o, { x: boxes[i].x, y: boxes[i].y, w: c.w, h: c.h });
+      else {
+        o.set({ left: o.left + c.dx, top: o.top + c.dy });
+        o.setCoords();
+      }
+    });
+    this.canvas.setActiveObject(new ActiveSelection(objs, { canvas: this.canvas }));
     this.canvas.requestRenderAll();
     this.commit();
     this.syncSelection();
@@ -1216,7 +1230,21 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function hexToRgba(hex: string, a: number) {
+export /** Scale/move an object so its bounding box (incl. a non-scaling stroke) matches the patch. */
+function fitBox(o: FabricObject, patch: Partial<{ x: number; y: number; w: number; h: number }>) {
+  let br = o.getBoundingRect();
+  for (let k = 0; k < 4 && !(o instanceof IText); k++) {
+    if (patch.w && patch.w > 0 && br.width > 0) o.set({ scaleX: (o.scaleX ?? 1) * (patch.w / br.width) });
+    if (patch.h && patch.h > 0 && br.height > 0) o.set({ scaleY: (o.scaleY ?? 1) * (patch.h / br.height) });
+    o.setCoords();
+    br = o.getBoundingRect();
+    if ((!patch.w || Math.abs(br.width - patch.w) < 0.5) && (!patch.h || Math.abs(br.height - patch.h) < 0.5)) break;
+  }
+  o.set({ left: o.left + ((patch.x ?? br.left) - br.left), top: o.top + ((patch.y ?? br.top) - br.top) });
+  o.setCoords();
+}
+
+function hexToRgba(hex: string, a: number) {
   const [r, g, b] = hexToRgb(hex);
   return `rgba(${r},${g},${b},${a})`;
 }

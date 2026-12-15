@@ -129,3 +129,50 @@ test('replace image keeps annotations and instructions, undo restores the old im
   await page.keyboard.press('Control+z');
   expect((await exportPixel(page, 10, 10)).px).toEqual(old.px);
 });
+
+test('align, distribute and match size of several objects, undoable', async ({ page }) => {
+  await dropPng(page);
+  for (const [a, b] of [
+    [[100, 100], [250, 160]],
+    [[420, 300], [480, 420]],
+    [[800, 200], [900, 260]],
+  ] as [[number, number], [number, number]][]) {
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('r');
+    await drag(page, a, b);
+  }
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+a');
+  const boxes = () =>
+    page.evaluate(() =>
+      (window as any).snapprompt.canvas.getObjects().map((o: any) => {
+        const r = o.getBoundingRect();
+        return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+      }),
+    );
+  const before = await boxes();
+  const align = page.getByTestId('align');
+  await align.selectOption('top');
+  const top = await boxes();
+  expect(new Set(top.map((b: any) => b.y)).size).toBe(1);
+  expect(top[0].y).toBe(Math.min(...before.map((b: any) => b.y)));
+  expect(top.map((b: any) => b.x)).toEqual(before.map((b: any) => b.x));
+
+  await align.selectOption('distH');
+  const d = (await boxes()).sort((a: any, b: any) => a.x - b.x);
+  const g1 = d[1].x - (d[0].x + d[0].w);
+  const g2 = d[2].x - (d[1].x + d[1].w);
+  expect(Math.abs(g1 - g2)).toBeLessThanOrEqual(1);
+  expect(d[0].x).toBe(before[0].x);
+
+  await align.selectOption('sameW');
+  const w = await boxes();
+  expect(w.map((b: any) => Math.abs(b.w - w[0].w) <= 1)).toEqual([true, true, true]);
+  await expect(page.getByTestId('instruction')).toHaveCount(3); // links untouched
+
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect(await boxes()).toEqual(before);
+});

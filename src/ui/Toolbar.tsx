@@ -5,6 +5,7 @@ import { copyOriginal, exportProject, importProject, savePng } from './actions';
 import { NumField } from './NumField';
 import { HeaderDialog } from './HeaderDialog';
 import { DPR_PRESETS } from '../core/instructions';
+import { type AlignOp, canAlign } from '../core/align';
 import { OcrDialog } from './Ocr';
 import type { IRect } from '../core/crop';
 import { CaptureMenu } from './CaptureMenu';
@@ -30,6 +31,18 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
 const GROUPS = [['select', 'crop'], ['rect', 'ellipse', 'arrow', 'line', 'pen', 'text', 'highlight'], ['redact', 'mosaic', 'blur'], ['measure', 'eyedropper']];
 const COLORS = ['#e5484d', '#f76b15', '#ffc53d', '#30a46c', '#0090ff', '#8e4ec6', '#111418', '#ffffff'];
 const WIDTHS = [2, 4, 6, 10];
+const ALIGN: { op: AlignOp; label: string }[] = [
+  { op: 'left', label: '왼쪽 맞춤' },
+  { op: 'hcenter', label: '가로 가운데' },
+  { op: 'right', label: '오른쪽 맞춤' },
+  { op: 'top', label: '위쪽 맞춤' },
+  { op: 'vcenter', label: '세로 가운데' },
+  { op: 'bottom', label: '아래쪽 맞춤' },
+  { op: 'distH', label: '가로 간격 균등 (3개+)' },
+  { op: 'distV', label: '세로 간격 균등 (3개+)' },
+  { op: 'sameW', label: '너비 맞춤 (첫 선택 기준)' },
+  { op: 'sameH', label: '높이 맞춤 (첫 선택 기준)' },
+];
 
 interface Props {
   ed: Editor;
@@ -197,6 +210,23 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
                 </>
               )}
             </>
+          )}
+          {sel.count > 1 && (
+            <select
+              className="dpr align"
+              value=""
+              onChange={(e) => e.target.value && ed.alignSelection(e.target.value as AlignOp)}
+              title="정렬·간격·크기 맞춤"
+              aria-label="정렬"
+              data-testid="align"
+            >
+              <option value="">정렬</option>
+              {ALIGN.map((a) => (
+                <option key={a.op} value={a.op} disabled={!canAlign(sel.count, a.op)}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
           )}
           <button className="ib" title="앞으로 (])" onClick={() => ed.layer('up')}>
             <Icon name="up" />
