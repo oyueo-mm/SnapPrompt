@@ -14,7 +14,6 @@
 
 ## Phase 3
 - [ ] 전후 비교: 지정 이미지 쌍 선택, 표시 포함/제외 전환
-- [ ] AgentDock 연동 규격 (사용자 제어 전송)
 - [ ] PWA 실설치 검증(Windows Chrome/Edge) 후 share_target 추가
 - [ ] Windows 트레이 앱(Tauri v2) 단계:
   1. ~~스캐폴드·Windows 빌드·트레이·Ctrl+Shift+2 전체 모니터 캡처·직접 전달~~ (구현, 실기기 미검증)
@@ -22,6 +21,6 @@
   3. ~~단일 인스턴스~~ (구현, 실기기 미검증), 시작 시 자동 실행(선택 — MSIX StartupTask, 사용자 결정)
   4. ~~MSIX 패키징·CI 스모크~~ → Store 계정·앱 이름 예약(사용자) → Identity 변수 설정·제출 (`WINDOWS-DISTRIBUTION.md`)
 - [x] OCR(Tesseract.js, 지연 로딩, 자체 호스팅 데이터) → 영역 텍스트 인식·지시로 추가. 남은 것: 글자 단위 선택 (오프라인 캐시는 구현)
-- [ ] AgentDock postMessage 핸드오프 (`AGENTDOCK.md` 3단계)
+- [ ] AgentDock: 실제 사이드 패널 왕복 확인(사용자), 자동 실행은 사용자 승인 전 정지 — 규격·핸드오프·ACK·무클릭 전송 금지 테스트는 구현
 - [ ] 흐름 연결: 완료 확인 표시(지시별 해결 체크) — 새 캡처 추가 시 "이전과 비교"는 구현
 - [ ] 대용량: 실기기(저사양 PC·WebView2) 메모리 측정. 헤드리스 기준치는 `npm run perf:large` (VERIFICATION)
