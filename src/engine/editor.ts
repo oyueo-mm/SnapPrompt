@@ -67,6 +67,10 @@ export interface SelectionInfo {
   role: Role | null;
   /** text only */
   fontSize: number | null;
+  /** single object: rotation in degrees (0–359) */
+  angle: number | null;
+  /** a measurement line is part of the selection */
+  hasMeasure: boolean;
   /** single object: bounding box in image px */
   box: { x: number; y: number; w: number; h: number } | null;
 }
@@ -82,6 +86,8 @@ export interface EditorState {
   canUndo: boolean;
   canRedo: boolean;
   hasMeasurements: boolean;
+  /** screen scale for converting measurements to CSS px (1 = off) */
+  dpr: number;
   pages: PageInfo[];
   pageIndex: number;
   /** numbers continue across screenshots: first number on this page = numberOffset + 1 */
@@ -141,6 +147,7 @@ export class Editor {
       canUndo: false,
       canRedo: false,
       hasMeasurements: false,
+      dpr: 1,
       revision: 0,
       pages: [],
       pageIndex: 0,
@@ -485,7 +492,7 @@ export class Editor {
   private afterCreate(obj: FabricObject) {
     obj.setCoords();
     if (obj.numbered && obj.sid) {
-      const text = obj instanceof Segment && obj.kind === 'measure' ? `측정: ${formatMeasurement(obj.measurement())}` : '';
+      const text = obj instanceof Segment && obj.kind === 'measure' ? `측정: ${formatMeasurement(obj.measurement(), this.state.dpr)}` : '';
       this.set({ instructions: [...this.state.instructions, { id: uid(), objectId: obj.sid, text }] });
     }
     this.commit();
@@ -738,6 +745,8 @@ export class Editor {
         strokeWidth: first.strokeWidth || null,
         role: first.role ?? null,
         fontSize: objs.length === 1 && first instanceof IText ? Math.round(first.fontSize * (first.scaleY ?? 1)) : null,
+        angle: objs.length === 1 && !(a instanceof Segment) ? ((Math.round(a.angle ?? 0) % 360) + 360) % 360 : null,
+        hasMeasure: flatten(objs).some((o) => o instanceof Segment && o.kind === 'measure'),
         box: objs.length === 1 ? roundBox(a.getBoundingRect()) : null,
       },
     });
@@ -749,6 +758,24 @@ export class Editor {
     this.canvas.requestRenderAll();
     this.commit();
     this.syncSelection();
+  }
+
+  /** Rotate the single selected object around its centre (degrees). */
+  setAngle(deg: number) {
+    const o = this.canvas.getActiveObject();
+    if (!o || this.canvas.getActiveObjects().length !== 1 || !Number.isFinite(deg)) return;
+    o.rotate(((deg % 360) + 360) % 360);
+    o.setCoords();
+    this.canvas.requestRenderAll();
+    this.commit();
+    this.syncSelection();
+  }
+
+  /** Screen scale for CSS px conversion; auto measurement texts follow. */
+  setDpr(dpr: number, commit = true) {
+    if (dpr === this.state.dpr) return;
+    this.set({ dpr });
+    if (commit) this.commit();
   }
 
   /** Move/resize the single selected object so its bounding box matches (image px). */
@@ -983,7 +1010,7 @@ export class Editor {
     const measures = new Map(
       flatten(this.canvas.getObjects())
         .filter((o): o is Segment => o instanceof Segment && o.kind === 'measure' && !!o.sid)
-        .map((o) => [o.sid!, `측정: ${formatMeasurement(o.measurement())}`]),
+        .map((o) => [o.sid!, `측정: ${formatMeasurement(o.measurement(), this.state.dpr)}`]),
     );
     if (measures.size)
       all = all.map((i) => {

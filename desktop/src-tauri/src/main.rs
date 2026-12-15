@@ -372,6 +372,9 @@ fn on_shortcut(app: &AppHandle, sc: &Shortcut) {
 
 fn main() {
     tauri::Builder::default()
+        // must be the first plugin: a second launch (Start menu, Store "Open") focuses the running
+        // editor instead of starting another tray icon that would fight over the global shortcuts
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .manage(Pending::default())
         .manage(Area::default())
         .manage(Current::default())

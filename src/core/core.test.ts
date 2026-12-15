@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { move, numberMap, prune, toHtml, toMarkdown } from './instructions';
+import { defaultHeader, formatMeasurement, headerLine, MAX_HEADER, move, normalizeDpr, numberMap, prune, toHtml, toMarkdown, toMarkdownPages } from './instructions';
 import { History } from './history';
 import { canvasFits, compositeLayout, stackSize, wrapText } from './layout';
 
@@ -189,5 +189,32 @@ describe('agentdock hand-off', () => {
     expect(readAck(ack, 'https://evil.example', true, 'm1')).toBeNull();
     expect(readAck(ack, AGENTDOCK_ORIGIN, true, 'm2')).toBeNull();
     expect(readAck({ ...ack, ok: false, reason: 'unknown-project' }, AGENTDOCK_ORIGIN, true, 'm1')?.reason).toBe('unknown-project');
+  });
+});
+
+describe('prompt header and CSS px conversion', () => {
+  const list = [{ id: 'a', objectId: 's', text: '고치기' }];
+  it('uses a custom header with {n} and falls back when blank', () => {
+    expect(toMarkdownPages([list, list], { imageCount: 2, hasMeasurements: false, header: '스크린샷 {n}장 확인' }).split('\n')[0]).toBe('스크린샷 2장 확인');
+    expect(toMarkdown(list, { imageCount: 1, hasMeasurements: false, header: '  ' }).split('\n')[0]).toBe(defaultHeader(1));
+    expect(headerLine(0, undefined)).toBe('아래 지시대로 수정해 주세요.');
+    expect(headerLine(1, 'x'.repeat(MAX_HEADER + 50)).length).toBe(MAX_HEADER);
+  });
+  it('multi-line header keeps its lines before the list', () => {
+    const md = toMarkdown(list, { imageCount: 1, hasMeasurements: false, header: '1행\n2행' });
+    expect(md.split('\n').slice(0, 4)).toEqual(['1행', '2행', '', '1. 고치기']);
+  });
+  it('formats measurements in image px, adding CSS px only when a scale is set', () => {
+    const m = { dx: -300, dy: 400, distance: 500 };
+    expect(formatMeasurement(m)).toBe('거리 500px (가로 300px, 세로 400px)');
+    expect(formatMeasurement(m, 2)).toBe('거리 500px (가로 300px, 세로 400px) ≈ CSS 250px (가로 150, 세로 200) @2x');
+    expect(formatMeasurement(m, 1.5)).toContain('CSS 333px');
+    const note = toMarkdown(list, { imageCount: 1, hasMeasurements: true, dpr: 2 });
+    expect(note).toContain('화면 배율 2x');
+  });
+  it('normalizes stored screen scale', () => {
+    expect(normalizeDpr(2)).toBe(2);
+    expect(normalizeDpr(1.333)).toBe(1.33);
+    expect([normalizeDpr('2'), normalizeDpr(0), normalizeDpr(9), normalizeDpr(NaN)]).toEqual([1, 1, 1, 1]);
   });
 });

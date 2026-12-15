@@ -21,3 +21,4 @@
 | 2026-12-12 | Windows 배포: Microsoft Store용 MSIX(Store 서명)로 Smart App Control 대응. SDK 내장 MakeAppx 사용, 새 의존성 없음 | 한국 개인은 Artifact Signing 불가, SignPath는 OSI 라이선스 필요, 상용 인증서 유료. 상세 `docs/WINDOWS-DISTRIBUTION.md` |
 | 2026-12-13 | OCR: `tesseract.js` 7(Apache-2.0) + `@tesseract.js-data/kor·eng` 4.0.0_best_int(개발 의존성). 빌드 전 `scripts/copy-ocr.mjs`가 워커·LSTM 코어 3종·언어 데이터를 `public/ocr/`로 복사(약 15.6MiB, 처음 사용할 때만 내려받음). CDN 사용 안 함. 인식은 내보내기 렌더(가리기 적용) 기준 | 서버·유료 API 없이 기기 안에서 한국어 인식. 가린 글자가 지시문으로 새지 않게 |
 | 2026-12-13 | 데스크톱 영역 캡처: 캡처한 모니터 화면을 테두리 없는 최상위 창(`overlay.html`)에 고정 표시하고 드래그한 사각형만 Rust로 돌려받아 원본 픽셀을 자름. 단축키·모니터 설정은 앱 설정 폴더 JSON. `serde`·`serde_json` 직접 의존(이미 Tauri가 사용하는 크레이트) | 이미지 데이터 왕복 최소화, 배율과 무관한 좌표(이미지 크기/창 크기) |
+| 2026-12-15 | 데스크톱 단일 인스턴스: `tauri-plugin-single-instance` 2(공식 Tauri 플러그인) | 두 번째 실행이 트레이 아이콘·전역 단축키를 중복 등록하지 않고 기존 편집기 창을 띄움 |

@@ -14,7 +14,8 @@
     "test": "vitest run --reporter=dot",
     "e2e": "playwright test --reporter=line",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "compat:agentdock": "node scripts/agentdock-compat.mjs"
+    "compat:agentdock": "node scripts/agentdock-compat.mjs",
+    "perf:large": "node scripts/perf-large.mjs"
   },
   "dependencies": {
     "fabric": "^7.4.0",

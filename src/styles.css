@@ -181,3 +181,10 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .capture-settings .err { color: #e5484d; font-style: normal; font-size: 12px; }
 .capture-settings .row-end { display: flex; gap: 6px; }
 .capture-settings .grow { flex: 1; }
+.hdr-dlg { display: flex; flex-direction: column; gap: 6px; width: min(520px, 90vw); }
+.hdr-dlg label { font-size: 12px; font-weight: 600; }
+.hdr-dlg textarea { width: 100%; resize: vertical; padding: 4px 6px; border: 1px solid var(--line); background: var(--input); color: var(--fg); border-radius: 3px; font: inherit; font-size: 13px; }
+.hdr-dlg p { margin: 0; }
+.hdr-btns { display: flex; justify-content: flex-end; }
+.primary-t { border-color: var(--accent); }
+select.dpr { height: 24px; width: 72px; margin: 0 2px; font-size: 12px; border: 1px solid var(--line); background: var(--input); color: var(--fg); border-radius: 3px; }

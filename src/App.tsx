@@ -5,6 +5,7 @@ import { Editor, type Toast } from './engine/editor';
 import { describeSaveError, idbGet, idbSet, prefs, requestPersist } from './storage/db';
 import { copy, exportProject } from './ui/actions';
 import { parseLink } from './core/agentdock';
+import { normalizeDpr } from './core/instructions';
 import { opener, sendToAgentDock } from './ui/agentdock';
 import { BottomBar } from './ui/BottomBar';
 import { Help } from './ui/Help';
@@ -67,6 +68,7 @@ export default function App() {
     const e = new Editor(canvasEl.current!, style);
     e.onToast = showToast;
     e.onCreated = (sid) => setFocusIns({ sid, n: Date.now() });
+    e.setDpr(normalizeDpr(prefs.get('dpr', 1)), false);
     // autosave: debounced, flushed when the page is hidden/closed; failures are surfaced once
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let dirty = false;
@@ -147,6 +149,9 @@ export default function App() {
   useEffect(() => {
     if (state) prefs.set('style', state.style);
   }, [state?.style]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (state) prefs.set('dpr', state.dpr);
+  }, [state?.dpr]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => prefs.set(copyKey, copyPrefs), [copyKey, copyPrefs]);
   useEffect(() => prefs.set('panelOpen', panelOpen), [panelOpen]);
   useEffect(() => prefs.set('panelW', panelW), [panelW]);
