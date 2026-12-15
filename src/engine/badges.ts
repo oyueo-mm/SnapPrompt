@@ -38,6 +38,28 @@ function anchor(o: FabricObject, r: number) {
   return new Point(b.left, b.top);
 }
 
+/** Badge centre in scene px, kept inside the image like the drawn badge. */
+function badgeCenter(o: FabricObject, r: number, imgW: number, imgH: number) {
+  const p = anchor(o, r);
+  return new Point(Math.min(Math.max(p.x, r), imgW - r), Math.min(Math.max(p.y, r), imgH - r));
+}
+
+/**
+ * Top-level object whose number badge contains scene point `p` (topmost first), or null.
+ * Badges of objects inside a group return the group.
+ */
+export function badgeHit(objects: FabricObject[], numbers: Map<string, number>, imgW: number, imgH: number, p: Point): FabricObject | null {
+  const r = badgeRadius(imgW, imgH);
+  for (let i = objects.length - 1; i >= 0; i--) {
+    const top = objects[i];
+    for (const o of flatten([top])) {
+      if (!o.sid || !o.numbered || !numbers.has(o.sid)) continue;
+      if (badgeCenter(o, r, imgW, imgH).distanceFrom(p) <= r * 1.15) return top;
+    }
+  }
+  return null;
+}
+
 export interface BadgeContext {
   numbers: Map<string, number>;
   imgW: number;
@@ -65,9 +87,7 @@ export function drawBadges(ctx: CanvasRenderingContext2D, objects: FabricObject[
     }
     const n = bc.numbers.get(o.sid);
     if (!o.numbered || n === undefined) continue;
-    const p = anchor(o, r);
-    const x = Math.min(Math.max(p.x, r), bc.imgW - r);
-    const y = Math.min(Math.max(p.y, r), bc.imgH - r);
+    const { x, y } = badgeCenter(o, r, bc.imgW, bc.imgH);
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = (typeof o.stroke === 'string' && o.stroke) || (typeof o.fill === 'string' && o.fill) || '#e5484d';
