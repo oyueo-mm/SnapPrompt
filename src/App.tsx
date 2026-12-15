@@ -107,9 +107,12 @@ export default function App() {
     };
     document.addEventListener('visibilitychange', flush);
     window.addEventListener('pagehide', flush);
+    let stageTop: number | null = null;
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      e.resize(Math.floor(width), Math.floor(height));
+      const top = entry.target.getBoundingClientRect().top;
+      e.resize(Math.floor(width), Math.floor(height), stageTop === null ? 0 : top - stageTop);
+      stageTop = top;
     });
     ro.observe(stageEl.current!);
     void idbGet<any>('doc')

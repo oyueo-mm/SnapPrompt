@@ -123,7 +123,7 @@ export class Editor {
   private pixelCache: { id: string; ctx: CanvasRenderingContext2D } | null = null;
   private guides: { gx: number | null; gy: number | null } | null = null;
   private cropDrag: Point | null = null;
-  private badgeFocus: string | null = null;
+  private badgeDrag: { top: FabricObject; owner: FabricObject; start: Point; orig: { x: number; y: number }; moved: boolean } | null = null;
   onToast: (t: Toast) => void = () => {};
   onCommit: () => void = () => {};
   /** called after a numbered object is created so the UI can focus its instruction */
@@ -344,10 +344,10 @@ export class Editor {
       const img = this.currentImage;
       const hit = badgeHit(this.canvas.getObjects(), numberMap(this.state.instructions, this.state.numberOffset), img.width, img.height, p);
       if (hit) {
-        this.canvas.setActiveObject(hit);
-        this.canvas.requestRenderAll();
-        const sid = flatten([hit]).find((o) => o.numbered && o.sid)?.sid;
-        this.badgeFocus = sid ?? null; // after mouse-up, or the canvas takes focus back
+        // no rubber-band selection while the badge is held
+        (this.canvas as unknown as { _groupSelector: unknown })._groupSelector = null;
+        // selecting now would re-layout the toolbar and shift the canvas mid-drag → select on mouse-up
+        this.badgeDrag = { top: hit.top, owner: hit.owner, start: p, orig: hit.owner.badgeOffset ?? { x: 0, y: 0 }, moved: false };
         return;
       }
     }
@@ -382,6 +382,15 @@ export class Editor {
 
   private onMove(e: TPointerEventInfo) {
     const ev = e.e as MouseEvent;
+    if (this.badgeDrag) {
+      const d = e.scenePoint.subtract(this.badgeDrag.start);
+      if (!this.badgeDrag.moved && Math.hypot(d.x, d.y) * this.canvas.getZoom() < 3) return;
+      this.badgeDrag.moved = true;
+      const { orig } = this.badgeDrag;
+      this.badgeDrag.owner.badgeOffset = { x: Math.round(orig.x + d.x), y: Math.round(orig.y + d.y) };
+      this.canvas.requestRenderAll();
+      return;
+    }
     if (this.panning) {
       const now = new Point(ev.clientX, ev.clientY);
       this.canvas.relativePan(now.subtract(this.panning.last));
@@ -426,10 +435,15 @@ export class Editor {
   }
 
   private onUp() {
-    if (this.badgeFocus) {
-      const sid = this.badgeFocus;
-      this.badgeFocus = null;
-      setTimeout(() => this.onCreated(sid));
+    if (this.badgeDrag) {
+      const { top, owner, moved } = this.badgeDrag;
+      this.badgeDrag = null;
+      this.canvas.setActiveObject(top);
+      this.canvas.requestRenderAll();
+      if (moved) this.commit();
+      // a plain click jumps to the instruction (after mouse-up, or the canvas takes focus back)
+      else if (owner.sid) setTimeout(() => this.onCreated(owner.sid!));
+      return;
     }
     if (this.panning) {
       this.panning = null;
@@ -724,8 +738,14 @@ export class Editor {
   }
 
   // ---------- view ----------
-  resize(w: number, h: number) {
+  /**
+   * `shiftY`: how far the stage's top edge moved on screen (e.g. the toolbar wrapped to a second
+   * row when a selection showed its properties). The view is panned back so the image stays put.
+   */
+  resize(w: number, h: number, shiftY = 0) {
     this.canvas.setDimensions({ width: w, height: h });
+    if (shiftY) this.canvas.relativePan(new Point(0, -shiftY));
+    this.canvas.calcOffset();
     this.canvas.requestRenderAll();
   }
 
