@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drag, dropPng, exportPixel, makePng, selectObject } from './helpers';
+import { drag, dropPng, exportPixel, makePng, selectObject, toPage } from './helpers';
 
 test.beforeEach(async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -175,4 +175,34 @@ test('align, distribute and match size of several objects, undoable', async ({ p
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   expect(await boxes()).toEqual(before);
+});
+
+test('clicking a number badge selects its shape and focuses its instruction', async ({ page }) => {
+  await dropPng(page);
+  await page.keyboard.press('r');
+  await drag(page, [300, 300], [600, 500]);
+  await page.keyboard.type('첫째');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('r');
+  await drag(page, [700, 300], [900, 500]);
+  await page.keyboard.type('둘째');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  expect(await page.evaluate(() => (window as any).snapprompt.getState().selection)).toBeNull();
+
+  // badge of the first shape is centred on its top-left corner, mostly outside the shape
+  const p = await toPage(page, 300 - 7, 300 - 7);
+  await page.mouse.click(p.x, p.y);
+  const sel = await page.evaluate(() => {
+    const ed = (window as any).snapprompt;
+    return { sids: ed.getState().selection?.sids, first: ed.canvas.getObjects()[0].sid };
+  });
+  expect(sel.sids).toEqual([sel.first]);
+  await expect(page.getByTestId('instruction').first().locator('textarea')).toBeFocused();
+  await expect(page.getByTestId('instruction').first()).toHaveClass(/active/);
+
+  // empty-area click still clears the selection
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  expect(await page.evaluate(() => (window as any).snapprompt.getState().selection)).toBeNull();
 });

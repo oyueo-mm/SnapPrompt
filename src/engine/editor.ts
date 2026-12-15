@@ -20,7 +20,7 @@ import { dragRect, intersects, type IRect } from '../core/crop';
 import { align, type AlignOp, canAlign } from '../core/align';
 import { formatMeasurement, move, numberMap, prune, uid } from '../core/instructions';
 import type { Instruction, Style, Tool } from '../core/types';
-import { drawBadges, flatten } from './badges';
+import { badgeHit, drawBadges, flatten } from './badges';
 import { Obscure, type Role, Segment, setObscureSource } from './shapes';
 
 export interface ImageRec {
@@ -121,6 +121,7 @@ export class Editor {
   private pixelCache: { id: string; ctx: CanvasRenderingContext2D } | null = null;
   private guides: { gx: number | null; gy: number | null } | null = null;
   private cropDrag: Point | null = null;
+  private badgeFocus: string | null = null;
   onToast: (t: Toast) => void = () => {};
   onCommit: () => void = () => {};
   /** called after a numbered object is created so the UI can focus its instruction */
@@ -336,6 +337,18 @@ export class Editor {
     const p = e.scenePoint;
     const tool = this.state.tool;
     if (tool === 'eyedropper') return this.pickColor(p);
+    if (tool === 'select' && !e.target) {
+      // number badges sit outside their shape: clicking one selects the shape and jumps to its instruction
+      const img = this.currentImage;
+      const hit = badgeHit(this.canvas.getObjects(), numberMap(this.state.instructions, this.state.numberOffset), img.width, img.height, p);
+      if (hit) {
+        this.canvas.setActiveObject(hit);
+        this.canvas.requestRenderAll();
+        const sid = flatten([hit]).find((o) => o.numbered && o.sid)?.sid;
+        this.badgeFocus = sid ?? null; // after mouse-up, or the canvas takes focus back
+        return;
+      }
+    }
     if (tool === 'crop') {
       this.cropDrag = p;
       this.set({ crop: null });
@@ -411,6 +424,11 @@ export class Editor {
   }
 
   private onUp() {
+    if (this.badgeFocus) {
+      const sid = this.badgeFocus;
+      this.badgeFocus = null;
+      setTimeout(() => this.onCreated(sid));
+    }
     if (this.panning) {
       this.panning = null;
       this.canvas.setCursor(this.spaceDown ? 'grab' : 'default');
