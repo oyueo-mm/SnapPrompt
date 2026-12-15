@@ -5,7 +5,7 @@ import { copyOriginal, exportProject, importProject, savePng } from './actions';
 import { NumField } from './NumField';
 import { HeaderDialog } from './HeaderDialog';
 import { DPR_PRESETS } from '../core/instructions';
-import { type AlignOp, canAlign } from '../core/align';
+import { type AlignOp, canAlign, formatGap } from '../core/align';
 import { OcrDialog } from './Ocr';
 import type { IRect } from '../core/crop';
 import { CaptureMenu } from './CaptureMenu';
@@ -210,6 +210,21 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
                 </>
               )}
             </>
+          )}
+          {sel.gap && (
+            <button
+              className="txtbtn gap"
+              title="두 개체 사이 간격 (이미지 px). 눌러서 지시로 추가"
+              data-testid="gap"
+              onClick={() => {
+                const id = ed.addInstruction();
+                ed.editInstruction(id, formatGap(sel.gap!, state.dpr));
+                ed.commit();
+                toast({ text: '간격을 지시로 추가했습니다', kind: 'ok' });
+              }}
+            >
+              ↔ {Math.round(sel.gap.h)} ↕ {Math.round(sel.gap.v)}
+            </button>
           )}
           {sel.count > 1 && (
             <select

@@ -79,3 +79,24 @@ test('OCR: on-device only, region → numbered instruction, redacted text is not
 
   expect(outside, 'no request leaves the site').toEqual([]);
 });
+
+test('OCR works offline after one online use (installed app / PWA)', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // controlled by the service worker from here on
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await textImage(page);
+  await page.getByTitle('메뉴').click();
+  await page.getByTestId('menu-ocr').click();
+  await expect(page.getByTestId('ocr-text')).toBeVisible({ timeout: 90_000 });
+
+  await context.setOffline(true);
+  await page.reload();
+  await textImage(page);
+  await page.getByTitle('메뉴').click();
+  await page.getByTestId('menu-ocr').click();
+  await expect(page.getByTestId('ocr-text')).toBeVisible({ timeout: 90_000 });
+  expect(await page.getByTestId('ocr-text').inputValue()).toMatch(/Save\s*changes/i);
+  await context.setOffline(false);
+});

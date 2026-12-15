@@ -17,7 +17,7 @@ import {
 import { History } from '../core/history';
 import { lines, snapBox } from '../core/snap';
 import { dragRect, intersects, type IRect } from '../core/crop';
-import { align, type AlignOp, canAlign } from '../core/align';
+import { align, type AlignOp, type Box, canAlign, gapBetween } from '../core/align';
 import { formatMeasurement, move, numberMap, prune, uid } from '../core/instructions';
 import type { Instruction, Style, Tool } from '../core/types';
 import { badgeHit, drawBadges, flatten } from './badges';
@@ -72,6 +72,8 @@ export interface SelectionInfo {
   angle: number | null;
   /** a measurement line is part of the selection */
   hasMeasure: boolean;
+  /** exactly two objects: empty space between them (image px) */
+  gap: { h: number; v: number } | null;
   /** single object: bounding box in image px */
   box: { x: number; y: number; w: number; h: number } | null;
 }
@@ -766,6 +768,7 @@ export class Editor {
         fontSize: objs.length === 1 && first instanceof IText ? Math.round(first.fontSize * (first.scaleY ?? 1)) : null,
         angle: objs.length === 1 && !(a instanceof Segment) ? ((Math.round(a.angle ?? 0) % 360) + 360) % 360 : null,
         hasMeasure: flatten(objs).some((o) => o instanceof Segment && o.kind === 'measure'),
+        gap: objs.length === 2 ? gapBetween(...(objs.map((o) => sceneBox(o)) as [Box, Box])) : null,
         box: objs.length === 1 ? roundBox(a.getBoundingRect()) : null,
       },
     });
@@ -1248,7 +1251,17 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export /** Scale/move an object so its bounding box (incl. a non-scaling stroke) matches the patch. */
+export /** Scene bounding box of an object, also when it sits inside an active selection. */
+function sceneBox(o: FabricObject): Box {
+  const pts = o.getCoords(); // absolute corners (incl. selection transform)
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+/** Scale/move an object so its bounding box (incl. a non-scaling stroke) matches the patch. */
 function fitBox(o: FabricObject, patch: Partial<{ x: number; y: number; w: number; h: number }>) {
   let br = o.getBoundingRect();
   for (let k = 0; k < 4 && !(o instanceof IText); k++) {

@@ -69,3 +69,19 @@ export function gaps(boxes: Box[], axis: 'x' | 'y'): number[] {
   const len = axis === 'x' ? 'w' : 'h';
   return s.slice(1).map((b, i) => b[axis] - (s[i][axis] + s[i][len]));
 }
+
+/**
+ * Empty space between two boxes on each axis (0 when they overlap on that axis).
+ * Negative values never appear: overlapping boxes have no gap on that axis.
+ */
+export function gapBetween(a: Box, b: Box): { h: number; v: number } {
+  const h = Math.max(0, Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w));
+  const v = Math.max(0, Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h));
+  return { h, v };
+}
+
+export function formatGap(g: { h: number; v: number }, dpr = 1): string {
+  const r = Math.round;
+  const css = dpr !== 1 ? ` ≈ CSS 가로 ${r(g.h / dpr)}, 세로 ${r(g.v / dpr)} @${dpr}x` : '';
+  return `간격: 가로 ${r(g.h)}px, 세로 ${r(g.v)}px${css}`;
+}
