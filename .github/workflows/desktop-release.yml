@@ -17,14 +17,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tag matches app version
         if: startsWith(github.ref, 'refs/tags/desktop-v')
         shell: pwsh
         run: |
           $v = (Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ("desktop-v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} != tauri.conf.json version $v" }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
@@ -79,7 +79,7 @@ jobs:
           $on = [bool]$env:S
           "enabled=$($on.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           if (-not $on) { "Store 단계 건너뜀: PARTNER_CENTER_* Secrets 없음 (docs/WINDOWS-DISTRIBUTION.md)" >> $env:GITHUB_STEP_SUMMARY }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.chk.outputs.enabled == 'true'
       - id: ver
         if: steps.chk.outputs.enabled == 'true'
@@ -115,7 +115,7 @@ jobs:
         run: |
           n=$(gh api "repos/${{ github.repository }}/environments/store-production" --jq '[.protection_rules[]? | select(.type=="required_reviewers")] | length')
           [ "${n:-0}" -ge 1 ] || { echo "::error::store-production environment has no required reviewer; not committing"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Commit for certification (publishes automatically once certified)
         env:
           PC_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}

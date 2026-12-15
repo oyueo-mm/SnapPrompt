@@ -22,7 +22,7 @@ jobs:
         env: { S: '${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}' }
         run: |
           if [ -n "$S" ]; then echo enabled=true >> "$GITHUB_OUTPUT"; else echo "PARTNER_CENTER_* Secrets 없음: 건너뜀" >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.chk.outputs.enabled == 'true'
       - name: Submission status
         if: steps.chk.outputs.enabled == 'true'
