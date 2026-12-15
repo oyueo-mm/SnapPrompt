@@ -29,6 +29,11 @@ export function flatten(objs: FabricObject[]): FabricObject[] {
 }
 
 function anchor(o: FabricObject, r: number) {
+  const p = defaultAnchor(o, r);
+  return o.badgeOffset ? p.add(new Point(o.badgeOffset.x, o.badgeOffset.y)) : p;
+}
+
+function defaultAnchor(o: FabricObject, r: number) {
   if (o instanceof Segment) {
     const [a, b] = polyScenePoints(o);
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
@@ -46,15 +51,21 @@ function badgeCenter(o: FabricObject, r: number, imgW: number, imgH: number) {
 
 /**
  * Top-level object whose number badge contains scene point `p` (topmost first), or null.
- * Badges of objects inside a group return the group.
+ * `top` is the canvas-level object (the group for grouped shapes), `owner` the numbered object itself.
  */
-export function badgeHit(objects: FabricObject[], numbers: Map<string, number>, imgW: number, imgH: number, p: Point): FabricObject | null {
+export function badgeHit(
+  objects: FabricObject[],
+  numbers: Map<string, number>,
+  imgW: number,
+  imgH: number,
+  p: Point,
+): { top: FabricObject; owner: FabricObject } | null {
   const r = badgeRadius(imgW, imgH);
   for (let i = objects.length - 1; i >= 0; i--) {
     const top = objects[i];
     for (const o of flatten([top])) {
       if (!o.sid || !o.numbered || !numbers.has(o.sid)) continue;
-      if (badgeCenter(o, r, imgW, imgH).distanceFrom(p) <= r * 1.15) return top;
+      if (badgeCenter(o, r, imgW, imgH).distanceFrom(p) <= r * 1.15) return { top, owner: o };
     }
   }
   return null;

@@ -2,7 +2,7 @@ import { classRegistry, controlsUtils, FabricObject, Point, Polyline, Rect } fro
 import type { Measurement } from '../core/types';
 
 /** Custom props persisted with every object. sid = stable id (never the display number). */
-FabricObject.customProperties = ['sid', 'numbered', 'role', 'note'];
+FabricObject.customProperties = ['sid', 'numbered', 'role', 'note', 'badgeOffset'];
 FabricObject.ownDefaults.originX = 'left';
 FabricObject.ownDefaults.originY = 'top';
 FabricObject.ownDefaults.strokeUniform = true;
@@ -22,6 +22,8 @@ declare module 'fabric' {
     numbered?: boolean;
     role?: Role;
     note?: string;
+    /** number badge moved by the user, image px from its default spot */
+    badgeOffset?: { x: number; y: number };
   }
 }
 

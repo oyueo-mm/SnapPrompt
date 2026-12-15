@@ -231,3 +231,59 @@ test('gap between two selected objects, added as an instruction', async ({ page 
   await expect(items).toHaveCount(3);
   await expect(items.nth(2).locator('textarea')).toHaveValue(`간격: 가로 ${h}px, 세로 ${v}px`);
 });
+
+test('number badge can be dragged away from its shape; kept in export, undo and autosave', async ({ page }) => {
+  await dropPng(page, 1200, 800, '#336699');
+  await page.keyboard.press('r');
+  await drag(page, [300, 300], [600, 500]);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  const red = (px: number[]) => px[0] > 200 && px[1] < 120 && px[2] < 120;
+  expect(red((await exportPixel(page, 300, 300)).px)).toBe(true); // default badge on the corner
+
+  await drag(page, [293, 293], [150, 650]);
+  const off = await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].badgeOffset);
+  expect(Math.abs(off.x - -143)).toBeLessThanOrEqual(3);
+  expect(Math.abs(off.y - 357)).toBeLessThanOrEqual(3);
+  const oldPx = (await exportPixel(page, 290, 290)).px;
+  expect(red(oldPx), JSON.stringify(oldPx)).toBe(false);
+  expect(red((await exportPixel(page, 290, 290)).px)).toBe(false);
+  // the shape itself did not move, and no rubber-band selection happened
+  const box = await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].getBoundingRect());
+  expect(Math.round(box.left)).toBeLessThanOrEqual(300);
+  expect(await page.evaluate(() => (window as any).snapprompt.getState().selection?.count)).toBe(1);
+
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0]?.badgeOffset)).toEqual(off);
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  await drag(page, [300 + off.x, 300 + off.y], [310 + off.x, 300 + off.y]); // small move again
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].badgeOffset)).toEqual(off);
+});
+
+test('image stays put on screen when a selection wraps the toolbar to a second row', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await dropPng(page);
+  await page.keyboard.press('r');
+  await drag(page, [300, 300], [600, 500]);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
+  const rowH = () => page.locator('.toolbar').evaluate((el) => el.getBoundingClientRect().height);
+  const h0 = await rowH();
+  const before = await toPage(page, 300, 300);
+  await selectObject(page, 0);
+  await expect.poll(rowH).toBeGreaterThan(h0); // properties wrapped onto a second row
+  await expect.poll(async () => Math.round((await toPage(page, 300, 300)).y)).toBe(Math.round(before.y));
+  // dragging the selected shape right after selecting still moves it by the pointer delta
+  const a = await toPage(page, 450, 300);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 50, a.y + 50, { steps: 4 });
+  await page.mouse.up();
+  const z = await page.evaluate(() => (window as any).snapprompt.canvas.getZoom());
+  const box = await page.evaluate(() => (window as any).snapprompt.getState().selection.box);
+  expect(Math.abs(box.y - (298 + 50 / z))).toBeLessThanOrEqual(8); // pointer rounding at fit zoom
+});
