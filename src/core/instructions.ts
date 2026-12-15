@@ -26,15 +26,44 @@ export function prune(list: Instruction[], liveObjectIds: Set<string>): Instruct
   return next.length === list.length ? list : next;
 }
 
-export function formatMeasurement(m: Measurement): string {
+/** Screen scale presets for converting screenshot px to CSS px (1 = no conversion). */
+export const DPR_PRESETS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
+
+export const normalizeDpr = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0.5 && v <= 4 ? Math.round(v * 100) / 100 : 1;
+
+export function formatMeasurement(m: Measurement, dpr = 1): string {
   const r = (n: number) => Math.round(n);
-  return `거리 ${r(m.distance)}px (가로 ${r(Math.abs(m.dx))}px, 세로 ${r(Math.abs(m.dy))}px)`;
+  const base = `거리 ${r(m.distance)}px (가로 ${r(Math.abs(m.dx))}px, 세로 ${r(Math.abs(m.dy))}px)`;
+  if (dpr === 1) return base;
+  return `${base} ≈ CSS ${r(m.distance / dpr)}px (가로 ${r(Math.abs(m.dx) / dpr)}, 세로 ${r(Math.abs(m.dy) / dpr)}) @${dpr}x`;
 }
 
 export interface PromptOptions {
   /** number of images included with the prompt */
   imageCount: number;
   hasMeasurements: boolean;
+  /** user-defined first line; blank/undefined = built-in sentence */
+  header?: string;
+  /** screen scale used for CSS px conversion of measurements (1 = none) */
+  dpr?: number;
+}
+
+export const MAX_HEADER = 500;
+
+/** Built-in first line of the prompt for the given number of images. */
+export function defaultHeader(imageCount: number): string {
+  return imageCount > 1
+    ? `첨부한 스크린샷 ${imageCount}장에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.`
+    : imageCount > 0
+      ? '첨부한 스크린샷에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.'
+      : '아래 지시대로 수정해 주세요.';
+}
+
+/** `{n}` in a custom header becomes the number of images. */
+export function headerLine(imageCount: number, custom?: string): string {
+  const c = custom?.trim().slice(0, MAX_HEADER);
+  return c ? c.replace(/\{n\}/g, String(imageCount)) : defaultHeader(imageCount);
 }
 
 export function toMarkdown(list: Instruction[], opts: PromptOptions): string {
@@ -46,13 +75,7 @@ export function toMarkdownPages(groups: Instruction[][], opts: PromptOptions): s
   const total = groups.reduce((n, g) => n + g.length, 0);
   if (total === 0) return '';
   const lines: string[] = [];
-  lines.push(
-    opts.imageCount > 1
-      ? `첨부한 스크린샷 ${opts.imageCount}장에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.`
-      : opts.imageCount > 0
-        ? '첨부한 스크린샷에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.'
-        : '아래 지시대로 수정해 주세요.',
-  );
+  lines.push(...headerLine(opts.imageCount, opts.header).split(/\r?\n/));
   let n = 0;
   groups.forEach((list, gi) => {
     if (opts.imageCount > 1 && list.length) {
@@ -69,7 +92,11 @@ export function toMarkdownPages(groups: Instruction[][], opts: PromptOptions): s
   });
   if (opts.hasMeasurements) {
     lines.push('');
-    lines.push('※ 측정값은 스크린샷 이미지 픽셀 기준이며, 화면 배율(DPR)에 따라 CSS 픽셀과 다를 수 있습니다.');
+    lines.push(
+      opts.dpr && opts.dpr !== 1
+        ? `※ 측정값은 스크린샷 이미지 픽셀 기준이며, "CSS"는 화면 배율 ${opts.dpr}x로 나눈 환산값입니다.`
+        : '※ 측정값은 스크린샷 이미지 픽셀 기준이며, 화면 배율(DPR)에 따라 CSS 픽셀과 다를 수 있습니다.',
+    );
   }
   return lines.join('\n');
 }

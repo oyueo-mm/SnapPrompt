@@ -3,6 +3,8 @@ import type { Tool } from '../core/types';
 import type { Editor, EditorState, Toast } from '../engine/editor';
 import { copyOriginal, exportProject, importProject, savePng } from './actions';
 import { NumField } from './NumField';
+import { HeaderDialog } from './HeaderDialog';
+import { DPR_PRESETS } from '../core/instructions';
 import { OcrDialog } from './Ocr';
 import type { IRect } from '../core/crop';
 import { CaptureMenu } from './CaptureMenu';
@@ -46,6 +48,8 @@ interface Props {
 export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen, togglePanel, toast, clipWatch, setClipWatch }: Props) {
   const [menu, setMenu] = useState(false);
   const [ocr, setOcr] = useState<IRect | null>(null);
+  const [headerEdit, setHeaderEdit] = useState(false);
+  const replaceInput = useRef<HTMLInputElement>(null);
   const wholeImage = () => (ed.currentImage ? { x: 0, y: 0, w: ed.currentImage.width, h: ed.currentImage.height } : null);
   const projInput = useRef<HTMLInputElement>(null);
   const sel = state.selection;
@@ -125,6 +129,7 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
             <span style={{ height: Math.min(w, 8) }} />
           </button>
         ))}
+        <NumField label="" title="선 두께 직접 입력 (px, 1–100)" value={width} min={1} onCommit={(w) => w <= 100 && ed.setStyle({ strokeWidth: w })} />
       </span>
       <span className="sep" />
       <button
@@ -161,6 +166,25 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
           )}
           {sel.fontSize !== null && (
             <NumField label="T" title="글자 크기 (px)" value={sel.fontSize} min={4} onCommit={(n) => ed.setFontSize(n)} />
+          )}
+          {sel.angle !== null && (
+            <NumField label="∠" title="회전 각도 (°)" value={sel.angle} onCommit={(a) => ed.setAngle(a)} />
+          )}
+          {sel.hasMeasure && (
+            <select
+              className="dpr"
+              value={state.dpr}
+              onChange={(e) => ed.setDpr(+e.target.value)}
+              title="스크린샷을 찍은 화면 배율 — 측정값을 CSS px로 환산 (1x = 환산 안 함)"
+              aria-label="화면 배율 (CSS px 환산)"
+              data-testid="dpr"
+            >
+              {DPR_PRESETS.map((d) => (
+                <option key={d} value={d}>
+                  {d === 1 ? 'px' : `CSS ${d}x`}
+                </option>
+              ))}
+            </select>
           )}
           {sel.box && (
             <>
@@ -215,6 +239,12 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
             <button role="menuitem" disabled={!state.image} onClick={() => void savePng(ed, toast, true)}>
               지시문 포함 PNG 저장
             </button>
+            <button role="menuitem" disabled={!state.image} onClick={() => replaceInput.current?.click()} title="새 캡처로 바꾸고 표시·지시는 그대로 둡니다" data-testid="menu-replace">
+              이미지 교체 (표시 유지)
+            </button>
+            <button role="menuitem" onClick={() => setHeaderEdit(true)} data-testid="menu-header">
+              지시문 머리말…
+            </button>
             <button role="menuitem" disabled={!state.image} onClick={() => setOcr(wholeImage())} data-testid="menu-ocr">
               텍스트 인식 (이미지 전체)
             </button>
@@ -266,6 +296,23 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
           if (f) importProject(ed, f).catch((err) => toast({ text: String(err.message ?? err), kind: 'error' }));
         }}
       />
+      <input
+        ref={replaceInput}
+        type="file"
+        accept="image/*"
+        hidden
+        data-testid="replace-input"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          ed.replaceImage(f).then(
+            () => toast({ text: '이미지를 교체했습니다 (표시 유지)', actions: [{ label: '실행 취소', run: () => void ed.undo() }] }),
+            (err) => toast({ text: String(err.message ?? err), kind: 'error' }),
+          );
+        }}
+      />
+      {headerEdit && <HeaderDialog onClose={() => setHeaderEdit(false)} toast={toast} />}
       {ocr && <OcrDialog ed={ed} rect={ocr} onClose={() => setOcr(null)} toast={toast} />}
     </header>
   );

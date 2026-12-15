@@ -4,6 +4,7 @@ import type { Editor, Toast } from '../engine/editor';
 import { download, writeClipboard } from '../export/clipboard';
 import { composite, stack, toBlob } from '../export/composite';
 import { CanvasTooLarge, canvasFits, stackSize } from '../core/layout';
+import { getHeader } from './HeaderDialog';
 
 export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
   { id: 'both', label: '이미지+텍스트', hint: '한 번의 붙여넣기로 이미지와 지시문 (ChatGPT는 텍스트만 받음)' },
@@ -18,7 +19,7 @@ export function promptText(ed: Editor) {
   const imageCount = pages.filter((p) => p.image).length;
   return toMarkdownPages(
     pages.map((p) => p.page.instructions),
-    { imageCount, hasMeasurements: ed.getState().hasMeasurements },
+    { imageCount, hasMeasurements: ed.getState().hasMeasurements, header: getHeader(), dpr: ed.getState().dpr },
   );
 }
 
