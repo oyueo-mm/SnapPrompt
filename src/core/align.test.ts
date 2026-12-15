@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { align, canAlign, gaps, type Box } from './align';
+import { align, canAlign, formatGap, gapBetween, gaps, type Box } from './align';
 
 const apply = (bs: Box[], op: Parameters<typeof align>[1]) =>
   align(bs, op).map((c, i) => ({ x: bs[i].x + c.dx, y: bs[i].y + c.dy, w: c.w ?? bs[i].w, h: c.h ?? bs[i].h }));
@@ -35,5 +35,14 @@ describe('align', () => {
     expect(canAlign(2, 'distH')).toBe(false);
     expect(canAlign(1, 'left')).toBe(false);
     expect(align(boxes.slice(0, 2), 'distV')).toEqual([{ dx: 0, dy: 0 }, { dx: 0, dy: 0 }]);
+  });
+});
+
+describe('gapBetween', () => {
+  it('measures empty space per axis, 0 when overlapping on that axis', () => {
+    expect(gapBetween({ x: 0, y: 0, w: 100, h: 50 }, { x: 124, y: 10, w: 30, h: 30 })).toEqual({ h: 24, v: 0 });
+    expect(gapBetween({ x: 124, y: 80, w: 30, h: 30 }, { x: 0, y: 0, w: 100, h: 50 })).toEqual({ h: 24, v: 30 });
+    expect(formatGap({ h: 24, v: 0 })).toBe('간격: 가로 24px, 세로 0px');
+    expect(formatGap({ h: 24, v: 0 }, 2)).toBe('간격: 가로 24px, 세로 0px ≈ CSS 가로 12, 세로 0 @2x');
   });
 });

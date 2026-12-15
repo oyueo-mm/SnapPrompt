@@ -206,3 +206,28 @@ test('clicking a number badge selects its shape and focuses its instruction', as
   await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
   expect(await page.evaluate(() => (window as any).snapprompt.getState().selection)).toBeNull();
 });
+
+test('gap between two selected objects, added as an instruction', async ({ page }) => {
+  await dropPng(page);
+  await page.keyboard.press('r');
+  await drag(page, [100, 100], [300, 200]);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('r');
+  await drag(page, [400, 300], [500, 400]);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+a');
+  const b = await page.evaluate(() =>
+    (window as any).snapprompt.canvas.getObjects().map((o: any) => {
+      const r = o.getBoundingRect();
+      return { l: r.left, t: r.top, r: r.left + r.width, b: r.top + r.height };
+    }),
+  );
+  const h = Math.round(b[1].l - b[0].r);
+  const v = Math.round(b[1].t - b[0].b);
+  await expect(page.getByTestId('gap')).toHaveText(`↔ ${h} ↕ ${v}`);
+  await page.getByTestId('gap').click();
+  const items = page.getByTestId('instruction');
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(2).locator('textarea')).toHaveValue(`간격: 가로 ${h}px, 세로 ${v}px`);
+});
