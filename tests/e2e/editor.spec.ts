@@ -728,3 +728,20 @@ test('AgentDock button only for the exact origin, a project token and an opener'
     await pop.close();
   }
 });
+
+test('AgentDock: nothing is sent unless the user presses the send button', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const pop = await openFromAgentDock(page, `target=claude&project=p-ab12cd34&return=${AD}`);
+  await annotate(pop, '자동 전송 금지');
+  await expect(pop.getByTestId('send-agentdock')).toBeVisible();
+  // edits, autosave, copy (button and Ctrl+Enter), reload: none of these may post to AgentDock
+  await pop.getByTestId('copy-all').click();
+  await expect(pop.locator('.toast')).toContainText('복사', { timeout: 20_000 });
+  await pop.keyboard.press('Control+Enter');
+  await pop.waitForTimeout(1500);
+  await pop.reload();
+  await expect(pop.getByTestId('instruction')).toHaveCount(1);
+  await pop.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as any).__got.length)).toBe(0);
+});

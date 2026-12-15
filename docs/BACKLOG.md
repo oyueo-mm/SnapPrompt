@@ -23,5 +23,5 @@
   4. ~~MSIX 패키징·CI 스모크~~ → Store 계정·앱 이름 예약(사용자) → Identity 변수 설정·제출 (`WINDOWS-DISTRIBUTION.md`)
 - [x] OCR(Tesseract.js, 지연 로딩, 자체 호스팅 데이터) → 영역 텍스트 인식·지시로 추가. 남은 것: 글자 단위 선택 (오프라인 캐시는 구현)
 - [ ] AgentDock postMessage 핸드오프 (`AGENTDOCK.md` 3단계)
-- [ ] 흐름 연결: 캡처→편집→AI 전달→완료 확인(새 캡처를 다음 이미지로)→전후 비교
+- [ ] 흐름 연결: 완료 확인 표시(지시별 해결 체크) — 새 캡처 추가 시 "이전과 비교"는 구현
 - [ ] 대용량: 실기기(저사양 PC·WebView2) 메모리 측정. 헤드리스 기준치는 `npm run perf:large` (VERIFICATION)

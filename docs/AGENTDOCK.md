@@ -60,5 +60,8 @@ AgentDock 0.8.0: 이미지·대기열 저장을 다시 읽어 확인한 뒤에�
 
 호환성(실제 빌드끼리 교차 확인, `npm run compat:agentdock`): SnapPrompt 현재 ↔ AgentDock 0.8.0 = 성공 표시·대기열 1건·잘못된 프로젝트 거부 표시 / ↔ AgentDock 0.7.0 = "확인 응답 없음" 경고(성공 표시 안 함)·대기열 1건.
 
+## 자동 실행 정지 (사용자 지시, 2026-12-15)
+AgentDock 쪽 실제 자동 실행은 별도 승인 전까지 정지. SnapPrompt는 버튼 클릭 없이 절대 보내지 않으며 E2E로 고정(편집·복사·Ctrl+Enter·새로고침 → 전송 0건). 하네스(`npm run compat:agentdock`, E2E 가짜 AgentDock 창)는 계속 유지·확장.
+
 ## 미정
 - 실제 사이드 패널에서 사용자 확인(Claude in Chrome은 확장 페이지 조작 불가)
