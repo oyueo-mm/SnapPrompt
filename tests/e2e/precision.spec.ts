@@ -287,3 +287,19 @@ test('image stays put on screen when a selection wraps the toolbar to a second r
   const box = await page.evaluate(() => (window as any).snapprompt.getState().selection.box);
   expect(Math.abs(box.y - (298 + 50 / z))).toBeLessThanOrEqual(8); // pointer rounding at fit zoom
 });
+
+test('adding the next capture offers a before/after comparison with the previous one', async ({ page }) => {
+  await dropPng(page, 1200, 800, '#336699');
+  await page.keyboard.press('r');
+  await drag(page, [200, 200], [400, 300]);
+  await page.keyboard.type('버튼 정렬');
+  await page.keyboard.press('Escape');
+  await dropPng(page, 1200, 800, '#336688');
+  await page.locator('.toast').getByRole('button', { name: '이전과 비교' }).click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toContainText('이미지 1');
+  await expect(dlg).toContainText('이미지 2');
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+});

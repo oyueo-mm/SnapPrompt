@@ -181,7 +181,14 @@ export default function App() {
       }
       const n = ed.getState().pages.length;
       if (hadImage || n > before) {
-        showToast({ text: `이미지 ${ed.getState().pageIndex + 1} 추가됨 (번호 이어짐)`, actions: [{ label: '실행 취소', run: () => void ed.undo() }] });
+        showToast({
+          text: `이미지 ${ed.getState().pageIndex + 1} 추가됨 (번호 이어짐)`,
+          actions: [
+            // typical loop: AI applied the fixes → new capture → check against the marked-up one
+            { label: '이전과 비교', run: () => setCompare(true) },
+            { label: '실행 취소', run: () => void ed.undo() },
+          ],
+        });
       }
       return true;
     },
