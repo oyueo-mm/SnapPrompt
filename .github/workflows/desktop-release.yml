@@ -87,7 +87,7 @@ jobs:
         run: |
           $v = (Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           "version=$v.0" >> $env:GITHUB_OUTPUT
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.chk.outputs.enabled == 'true'
         with: { name: desktop-release, path: dist-desktop }
       - name: Upload package + listing to a draft submission (not committed)
