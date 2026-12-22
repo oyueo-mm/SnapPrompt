@@ -44,6 +44,7 @@ const P: Record<string, ReactNode> = {
   ),
   textOnly: <path d="M4 5h12M4 9h12M4 13h8" />,
   download: <path d="M10 3v10M6 9l4 4 4-4M4 17h12" />,
+  file: <path d="M5 2h7l4 4v12H5zM12 2v4h4M8 11h5M8 14h5" />,
   more: <path d="M5 10h.01M10 10h.01M15 10h.01" strokeWidth="3" strokeLinecap="round" />,
   plus: <path d="M10 4v12M4 10h12" />,
   minus: <path d="M4 10h12" />,

@@ -102,6 +102,11 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .ins textarea:focus { border-color: var(--accent); background: var(--input); outline: none; }
 .ins .del { width: 24px; height: 24px; margin-top: 2px; opacity: 0; }
 .ins:hover .del, .ins.active .del, .ins .del:focus-visible { opacity: .7; }
+.ins .intent { flex: none; margin-top: 3px; height: 22px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--muted); font-size: 11px; appearance: none; cursor: pointer; text-align: center; min-width: 22px; }
+.ins .intent:hover, .ins .intent:focus { border-color: var(--line); }
+.ins .intent.bug { color: var(--danger); font-weight: 600; }
+.ins .intent.keep { color: #2f9e44; font-weight: 600; }
+.ins .intent.change, .ins .intent.ask { color: var(--fg); font-weight: 600; }
 .ins.done .num { background: var(--muted); cursor: default; }
 .ins.done textarea { color: var(--muted); text-decoration: line-through; }
 .ins.done .chk { opacity: .9; color: var(--accent); }
@@ -212,3 +217,6 @@ select.dpr { height: 24px; width: 72px; margin: 0 2px; font-size: 12px; border: 
 .recent-text { display: flex; flex-direction: column; min-width: 0; }
 .recent-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-text .muted { font-size: 11px; }
+.sens-list { list-style: none; margin: 6px 0; padding: 0; max-height: 50vh; overflow: auto; }
+.sens-list label { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.sens-kind { width: 84px; color: var(--muted); font-size: 12px; }

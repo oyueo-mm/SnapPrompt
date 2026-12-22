@@ -100,3 +100,50 @@ test('OCR works offline after one online use (installed app / PWA)', async ({ pa
   expect(await page.getByTestId('ocr-text').inputValue()).toMatch(/Save\s*changes/i);
   await context.setOffline(false);
 });
+
+test('sensitive text finder covers emails, phone numbers and keys after confirmation', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas');
+    c.width = 1000;
+    c.height = 420;
+    const x = c.getContext('2d')!;
+    x.fillStyle = '#ffffff';
+    x.fillRect(0, 0, 1000, 420);
+    x.fillStyle = '#111111';
+    x.font = '40px sans-serif';
+    x.fillText('Settings', 60, 80);
+    x.fillText('Email test.user@example.com', 60, 170);
+    x.fillText('Phone 010-1234-5678', 60, 260);
+    x.fillText('Key sk-test-AbCdEf1234567890XyZ', 60, 350);
+    const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/png'));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], 'text.png', { type: 'image/png' }));
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('.empty')).toHaveCount(0);
+  await page.getByTitle('메뉴').click();
+  await page.getByTestId('menu-sensitive').click();
+  const list = page.getByTestId('sensitive-list');
+  await expect(list).toBeVisible({ timeout: 120_000 });
+  await expect(list).toContainText('이메일');
+  await expect(list).toContainText('전화번호');
+  await expect(list).toContainText('API 키');
+  await expect(list).not.toContainText('test.user@example.com'); // masked in the list
+  const n = await list.locator('li').count();
+  await page.getByTestId('sensitive-apply').click();
+  const redacts = () => page.evaluate(() => (window as any).snapprompt.canvas.getObjects().filter((o: any) => o.role === 'redact').length);
+  expect(await redacts()).toBe(n);
+
+  // what was covered is not read back
+  await page.getByTitle('메뉴').click();
+  await page.getByTestId('menu-ocr').click();
+  await expect(page.getByTestId('ocr-text')).toBeVisible({ timeout: 60_000 });
+  const text = await page.getByTestId('ocr-text').inputValue();
+  expect(text).toMatch(/Settings/);
+  expect(text).not.toMatch(/example\.com|5678|AbCdEf/);
+  await page.locator('.help').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+z');
+  expect(await redacts()).toBe(0);
+});

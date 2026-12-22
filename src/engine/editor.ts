@@ -19,7 +19,7 @@ import { lines, snapBox } from '../core/snap';
 import { dragRect, intersects, type IRect } from '../core/crop';
 import { align, type AlignOp, type Box, canAlign, gapBetween } from '../core/align';
 import { formatMeasurement, type MarkBox, move, numberMap, pending, prune, uid } from '../core/instructions';
-import type { Instruction, Style, Tool } from '../core/types';
+import type { Instruction, Intent, Style, Tool } from '../core/types';
 import { badgeHit, drawBadges, flatten, sceneBounds } from './badges';
 import { Obscure, type Role, Segment, setObscureSource } from './shapes';
 
@@ -202,7 +202,9 @@ export class Editor {
     c.on('object:moving', ({ target, e }) => this.snap(target, e as MouseEvent));
     c.on('mouse:down', (e) => this.onDown(e));
     c.on('mouse:move', (e) => this.onMove(e));
-    c.on('mouse:up', () => {
+    c.on('mouse:up', (e) => {
+      // the last move can be dropped when the page is busy (fast flick, slow PC): size the shape from the release point too
+      if (this.drawing) this.onMove(e);
       if (this.guides) {
         this.guides = null;
         c.requestRenderAll();
@@ -1008,6 +1010,18 @@ export class Editor {
     this.commit();
   }
 
+  setIntent(id: string, intent: Intent | undefined) {
+    this.set({
+      instructions: this.state.instructions.map((i) => {
+        if (i.id !== id) return i;
+        const next = { ...i, intent };
+        if (!intent) delete next.intent;
+        return next;
+      }),
+    });
+    this.commit();
+  }
+
   /** Check off / bring back an instruction; its mark is hidden while checked off (so it stays out of exports). */
   setDone(id: string, done: boolean) {
     const ins = this.state.instructions.find((i) => i.id === id);
@@ -1238,6 +1252,19 @@ export class Editor {
     this.canvas.requestRenderAll();
     this.onCreated(o.sid!);
     return o.sid!;
+  }
+
+  /** 가리기 boxes (image px) added as one undo step, e.g. from the sensitive-text finder. */
+  addRedactions(rects: IRect[]) {
+    if (!rects.length) return;
+    if (this.state.tool === 'crop') this.setTool('select');
+    for (const r of rects) {
+      const o = new Rect({ left: r.x, top: r.y, width: r.w, height: r.h, fill: '#000000', strokeWidth: 0, role: 'redact', lockRotation: true, sid: uid(), numbered: false });
+      this.canvas.add(o);
+      o.setCoords();
+    }
+    this.canvas.requestRenderAll();
+    this.commit();
   }
 
   /** Render any page at original resolution (live page uses the main canvas). */

@@ -3,6 +3,7 @@
  * files under ./ocr/ (scripts/copy-ocr.mjs): no CDN, no upload. Loaded only when first used.
  */
 import type { Worker } from "tesseract.js";
+import type { OcrWord } from "../core/sensitive";
 
 let worker: Promise<Worker> | null = null;
 
@@ -46,6 +47,51 @@ export async function recognize(
     const w = await getWorker();
     const { data } = await w.recognize(img);
     return tidy(data.text);
+  } finally {
+    progress = () => {};
+  }
+}
+
+/**
+ * Words with their boxes (image px), grouped by line. Small screenshots are read at 2x, which helps
+ * with UI-sized text; boxes are mapped back to the original size.
+ */
+export async function recognizeLines(
+  img: HTMLCanvasElement,
+  onProgress: OcrProgress = () => {},
+): Promise<OcrWord[][]> {
+  const scale = Math.max(img.width, img.height) < 2000 ? 2 : 1;
+  let src = img;
+  if (scale > 1) {
+    src = document.createElement("canvas");
+    src.width = img.width * scale;
+    src.height = img.height * scale;
+    const ctx = src.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, src.width, src.height);
+  }
+  progress = onProgress;
+  try {
+    const w = await getWorker();
+    const { data } = await w.recognize(src, {}, { blocks: true });
+    const lines: OcrWord[][] = [];
+    for (const b of data.blocks ?? [])
+      for (const p of b.paragraphs)
+        for (const l of p.lines)
+          lines.push(
+            l.words
+              .filter((wd) => wd.text.trim())
+              .map((wd) => ({
+                text: wd.text.trim(),
+                box: {
+                  x: Math.floor(wd.bbox.x0 / scale),
+                  y: Math.floor(wd.bbox.y0 / scale),
+                  w: Math.ceil((wd.bbox.x1 - wd.bbox.x0) / scale),
+                  h: Math.ceil((wd.bbox.y1 - wd.bbox.y0) / scale),
+                },
+              })),
+          );
+    return lines;
   } finally {
     progress = () => {};
   }

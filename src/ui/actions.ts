@@ -5,6 +5,7 @@ import { download, writeClipboard } from '../export/clipboard';
 import { composite, stack, toBlob } from '../export/composite';
 import { CanvasTooLarge, canvasFits, stackSize } from '../core/layout';
 import { getHeader, getPromptExtras } from './HeaderDialog';
+import { copyPngFile } from '../pwa/desktop';
 
 export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
   { id: 'both', label: '이미지+텍스트', hint: '한 번의 붙여넣기로 이미지와 지시문 (ChatGPT는 텍스트만 받음)' },
@@ -147,6 +148,22 @@ function toPng(el: HTMLImageElement) {
 }
 
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+
+/** Windows app: annotated image as a file on the clipboard (path text for terminals); the prompt follows on request. */
+export async function copyAsFile(ed: Editor, toast: (t: Toast) => void) {
+  toast({ text: '파일로 복사 중…' });
+  try {
+    const path = await copyPngFile(await imageBlob(ed, false));
+    const text = promptText(ed);
+    toast({
+      text: `파일로 복사함 (탐색기·채팅엔 파일, 터미널엔 경로로 붙여넣기) · ${path.split(/[\\/]/).pop()}`,
+      kind: 'ok',
+      actions: text ? [{ label: '이어서 지시문 복사', run: () => void copy(ed, 'text', toast) }] : undefined,
+    });
+  } catch (e) {
+    toast({ text: `파일로 복사 실패: ${e instanceof Error ? e.message : String(e)}`, kind: 'error', actions: fallbacks(ed, toast) });
+  }
+}
 
 export async function savePng(ed: Editor, toast: (t: Toast) => void, withText = false) {
   try {

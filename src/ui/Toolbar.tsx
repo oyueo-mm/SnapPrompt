@@ -4,6 +4,7 @@ import type { Editor, EditorState, Toast } from '../engine/editor';
 import { copyOriginal, exportProject, importProject, savePng } from './actions';
 import { NumField } from './NumField';
 import { HeaderDialog } from './HeaderDialog';
+import { SensitiveDialog } from './Sensitive';
 import { DPR_PRESETS } from '../core/instructions';
 import { type AlignOp, canAlign, formatGap } from '../core/align';
 import { OcrDialog } from './Ocr';
@@ -67,6 +68,7 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
   const [menu, setMenu] = useState(false);
   const [ocr, setOcr] = useState<IRect | null>(null);
   const [headerEdit, setHeaderEdit] = useState(false);
+  const [sensitive, setSensitive] = useState(false);
   const replaceInput = useRef<HTMLInputElement>(null);
   const wholeImage = () => (ed.currentImage ? { x: 0, y: 0, w: ed.currentImage.width, h: ed.currentImage.height } : null);
   const projInput = useRef<HTMLInputElement>(null);
@@ -298,6 +300,9 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
             <button role="menuitem" disabled={!state.image} onClick={() => setOcr(wholeImage())} data-testid="menu-ocr">
               텍스트 인식 (이미지 전체)
             </button>
+            <button role="menuitem" disabled={!state.image} onClick={() => setSensitive(true)} data-testid="menu-sensitive" title="이메일·전화번호·주민/카드 번호·API 키를 글자 인식으로 찾아 가리기를 제안합니다 (이 기기에서만)">
+              민감 정보 찾아 가리기…
+            </button>
             <button role="menuitem" onClick={() => void exportProject(ed)}>
               프로젝트 파일 저장
             </button>
@@ -363,6 +368,7 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
         }}
       />
       {headerEdit && <HeaderDialog onClose={() => setHeaderEdit(false)} toast={toast} />}
+      {sensitive && <SensitiveDialog ed={ed} onClose={() => setSensitive(false)} toast={toast} />}
       {ocr && <OcrDialog ed={ed} rect={ocr} onClose={() => setOcr(null)} toast={toast} />}
     </header>
   );

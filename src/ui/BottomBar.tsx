@@ -1,7 +1,8 @@
 import { type CopyPrefs, defaultMode, resolveMode, setMode, type Target, TARGETS } from '../core/targets';
 import type { CopyMode } from '../core/types';
 import type { Editor, EditorState, Toast } from '../engine/editor';
-import { COPY_MODES, copy, exportProject, savePng } from './actions';
+import { COPY_MODES, copy, copyAsFile, exportProject, savePng } from './actions';
+import { isDesktop } from '../pwa/desktop';
 import { Icon } from './icons';
 
 interface Props {
@@ -54,6 +55,11 @@ export function BottomBar({ ed, state, prefs, setPrefs, onCopy, copied, toast, s
       <button className="ib" title="PNG 저장 (원본 해상도)" disabled={!state.image} onClick={() => void savePng(ed, toast)}>
         <Icon name="download" size={16} />
       </button>
+      {isDesktop() && (
+        <button className="ib" title="파일로 복사: 탐색기·채팅 앱엔 이미지 파일로, 터미널(Claude Code 등)엔 파일 경로로 붙여넣기" disabled={!state.image} onClick={() => void copyAsFile(ed, toast)} data-testid="copy-file">
+          <Icon name="file" size={16} />
+        </button>
+      )}
       <select
         value={prefs.target}
         onChange={(e) => setPrefs({ ...prefs, target: e.target.value as Target })}

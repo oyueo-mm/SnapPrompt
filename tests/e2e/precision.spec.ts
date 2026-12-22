@@ -305,3 +305,27 @@ test('adding the next capture offers a before/after comparison with the previous
   await page.keyboard.press('Escape');
   await expect(dlg).toHaveCount(0);
 });
+
+test('a drag whose moves were dropped (busy page) still draws the shape at the release point', async ({ page }) => {
+  await dropPng(page);
+  await page.keyboard.press('r');
+  const a = await toPage(page, 200, 200);
+  const b = await toPage(page, 400, 300);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  // release far away with no move event in between
+  await page.evaluate(([x, y]) => {
+    const init = { clientX: x, clientY: y, bubbles: true, pointerId: 1, isPrimary: true, button: 0 };
+    const el = document.querySelector('.upper-canvas')!;
+    el.dispatchEvent(new PointerEvent('pointerup', init));
+    el.dispatchEvent(new MouseEvent('mouseup', init));
+  }, [b.x, b.y]);
+  await expect.poll(() => page.evaluate(() => (window as any).snapprompt.canvas.getObjects().length)).toBe(1);
+  const size = await page.evaluate(() => {
+    const o = (window as any).snapprompt.canvas.getObjects()[0];
+    return [Math.round(o.width), Math.round(o.height)];
+  });
+  expect(Math.abs(size[0] - 200) <= 2 && Math.abs(size[1] - 100) <= 2, `size ${size}`).toBe(true);
+  await page.mouse.up();
+  await expect(page.getByTestId('instruction')).toHaveCount(1);
+});

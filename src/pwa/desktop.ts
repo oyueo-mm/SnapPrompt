@@ -40,6 +40,15 @@ export function onDesktopCapture(onImage: (png: Blob, crop: boolean) => void, on
   return () => offs.forEach((p) => void p.then((off) => off()));
 }
 
+/** Windows app: saves the PNG to a temp file and puts it on the clipboard as a file and as its path. Returns the path. */
+export async function copyPngFile(png: Blob): Promise<string> {
+  const t = tauri();
+  if (!t) throw new Error('데스크톱 앱이 아닙니다');
+  // raw body (no JSON/base64 round trip); the shell checks the PNG signature
+  const body = new Uint8Array(await png.arrayBuffer()) as unknown as Record<string, unknown>;
+  return t.core.invoke<string>('copy_png_file', body);
+}
+
 export const captureNow = (area = true) => void tauri()?.core.invoke('capture_now', { area });
 export const DEFAULT_CAPTURE: CaptureSettings = { open: 'Ctrl+Shift+Digit1', area: 'Ctrl+Shift+Digit2', full: 'Ctrl+Shift+Digit3', monitor: 'cursor' };
 export const getCaptureSettings = () =>

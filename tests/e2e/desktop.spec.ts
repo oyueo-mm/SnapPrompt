@@ -35,6 +35,11 @@ async function fakeTauri(page: Page, opts: { png?: [number, number]; refuse?: st
               return w.__settings;
             }
             if (cmd === 'take_capture' || cmd === 'overlay_image') return makePng();
+            if (cmd === 'copy_png_file') {
+              const u = args as unknown as Uint8Array;
+              w.__calls[w.__calls.length - 1] = [cmd, { raw: u instanceof Uint8Array, sig: Array.from(u.slice(0, 4)) }];
+              return 'C:\\Users\\me\\AppData\\Local\\Temp\\SnapPrompt\\snapprompt-1.png';
+            }
             return null;
           },
         },
@@ -114,6 +119,7 @@ test('desktop: no capture UI in the browser', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('capture-menu')).toHaveCount(0);
   await expect(page.getByTestId('empty-capture')).toHaveCount(0);
+  await expect(page.getByTestId('copy-file')).toHaveCount(0);
 });
 
 test('area overlay: drag maps to screenshot pixels; click keeps selecting; Esc/Enter', async ({ page }) => {
@@ -145,4 +151,31 @@ test('area overlay: Esc cancels, Enter takes the whole monitor', async ({ page }
   await expect.poll(async () => (await calls(p2)).some(([c]) => c === 'overlay_ready')).toBe(true);
   await p2.keyboard.press('Enter');
   await expect.poll(async () => (await calls(p2)).find(([c]) => c === 'overlay_done')).toEqual(['overlay_done', { rect: [0, 0, 1600, 900] }]);
+});
+
+test('desktop: copy as file sends the annotated PNG as raw bytes, then offers the prompt', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await fakeTauri(page);
+  await page.goto('/');
+  await expect(page.getByTestId('empty-capture')).toBeVisible();
+  await page.evaluate(() => (window as any).__emit('capture-ready', { crop: false }));
+  await expect(page.locator('.empty')).toHaveCount(0);
+  await page.keyboard.press('r');
+  const box = (await page.locator('.upper-canvas').boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 300, box.y + 280, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.type('제목 키우기');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('instruction').locator('textarea')).toHaveValue('제목 키우기');
+  await expect(page.getByTestId('copy-file')).toBeEnabled();
+  await page.getByTestId('copy-file').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.map((c: any) => c[0])), { timeout: 20000 }).toContain('copy_png_file');
+  await expect(page.locator('.toast')).toContainText('파일로 복사함');
+  await expect(page.locator('.toast')).toContainText('snapprompt-1.png');
+  const call = await page.evaluate(() => (window as any).__calls.find((c: any) => c[0] === 'copy_png_file'));
+  expect(call[1]).toEqual({ raw: true, sig: [0x89, 0x50, 0x4e, 0x47] });
+  await page.locator('.toast').getByRole('button', { name: '이어서 지시문 복사' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('1. 제목 키우기');
 });

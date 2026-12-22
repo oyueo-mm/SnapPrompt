@@ -25,3 +25,4 @@
 | 2026-12-23 | npm `overrides`로 `parse5` ^8.1.1 고정 | GHSA-wp8c-jm64-5g84(high) 대응. Fabric의 Node용 선택 의존성(jsdom) 경로라 브라우저 번들에는 없음. Fabric이 새 jsdom을 쓰면 제거 |
 | 2026-12-23 | 아이콘: 편집기의 번호 배지와 표시 영역을 그대로 쓰고 빨강 바탕으로 통일. 원본은 `scripts/icons.mjs`의 SVG 두 개(24px 이하는 숫자 없이 단순화) | 이전 어두운 바탕은 어두운 작업 표시줄에서 묻히고 점과 테두리가 겹쳐 보였음 |
 | 2026-12-23 | MSIX에 배율·크기별 아이콘과 `resources.pri`(SDK 내장 MakePri) 추가, `.ico` 첫 층을 32px로 | 색인이 없으면 Windows가 44px 한 장을 늘려 쓰고 작업 표시줄에 바탕판을 깖. Tauri는 `.ico` 첫 층을 트레이·창 아이콘으로 사용(이전 16px) |
+| 2026-12-23 | 데스크톱(Windows 전용) `clipboard-win` 5 추가 | "파일로 복사": 클립보드에 파일(CF_HDROP)과 경로 텍스트를 함께 넣기. Tauri 클립보드 플러그인은 파일 목록을 지원하지 않음. 라이선스 BSL-1.0 |
