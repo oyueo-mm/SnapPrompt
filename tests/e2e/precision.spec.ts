@@ -240,15 +240,16 @@ test('number badge can be dragged away from its shape; kept in export, undo and 
   await page.keyboard.press('Escape');
   await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
   const red = (px: number[]) => px[0] > 200 && px[1] < 120 && px[2] < 120;
-  expect(red((await exportPixel(page, 293, 293)).px)).toBe(true); // default badge on the corner, outside the outline
+  // default badge just outside the top-left corner: centre (291,291), r 12; sample left of the white digit
+  expect(red((await exportPixel(page, 283, 291)).px)).toBe(true);
 
-  await drag(page, [293, 293], [150, 650]);
+  await drag(page, [291, 291], [148, 648]);
   const off = await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].badgeOffset);
   expect(Math.abs(off.x - -143)).toBeLessThanOrEqual(3);
   expect(Math.abs(off.y - 357)).toBeLessThanOrEqual(3);
-  const oldPx = (await exportPixel(page, 290, 290)).px;
+  const oldPx = (await exportPixel(page, 283, 291)).px;
   expect(red(oldPx), JSON.stringify(oldPx)).toBe(false);
-  expect(red((await exportPixel(page, 293 + off.x, 293 + off.y)).px)).toBe(true); // and drawn at its new place
+  expect(red((await exportPixel(page, 283 + off.x, 291 + off.y)).px)).toBe(true); // and drawn at its new place
   // the shape itself did not move, and no rubber-band selection happened
   const box = await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].getBoundingRect());
   expect(Math.round(box.left)).toBeLessThanOrEqual(300);
@@ -258,7 +259,7 @@ test('number badge can be dragged away from its shape; kept in export, undo and 
   await page.reload();
   await expect.poll(() => page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0]?.badgeOffset)).toEqual(off);
   await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
-  await drag(page, [300 + off.x, 300 + off.y], [310 + off.x, 300 + off.y]); // small move again
+  await drag(page, [291 + off.x, 291 + off.y], [301 + off.x, 291 + off.y]); // small move again
   await page.keyboard.press('Control+z');
   expect(await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].badgeOffset)).toEqual(off);
 });

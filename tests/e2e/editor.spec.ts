@@ -142,7 +142,7 @@ test('copy all writes image and text to clipboard; autosave restores', async ({ 
     const bmp = await createImageBitmap(await item.getType('image/png'));
     const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
     c.drawImage(bmp, 0, 0);
-    return [...c.getImageData(94, 94, 1, 1).data];
+    return [...c.getImageData(84, 92, 1, 1).data]; // badge centre ≈ (92,92), r 11: left of the white digit
   });
   expect(px[0] > 200 && px[1] < 120 && px[2] < 120, JSON.stringify(px)).toBe(true);
 
