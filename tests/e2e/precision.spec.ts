@@ -240,7 +240,7 @@ test('number badge can be dragged away from its shape; kept in export, undo and 
   await page.keyboard.press('Escape');
   await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
   const red = (px: number[]) => px[0] > 200 && px[1] < 120 && px[2] < 120;
-  expect(red((await exportPixel(page, 300, 300)).px)).toBe(true); // default badge on the corner
+  expect(red((await exportPixel(page, 293, 293)).px)).toBe(true); // default badge on the corner, outside the outline
 
   await drag(page, [293, 293], [150, 650]);
   const off = await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].badgeOffset);
@@ -248,7 +248,7 @@ test('number badge can be dragged away from its shape; kept in export, undo and 
   expect(Math.abs(off.y - 357)).toBeLessThanOrEqual(3);
   const oldPx = (await exportPixel(page, 290, 290)).px;
   expect(red(oldPx), JSON.stringify(oldPx)).toBe(false);
-  expect(red((await exportPixel(page, 290, 290)).px)).toBe(false);
+  expect(red((await exportPixel(page, 293 + off.x, 293 + off.y)).px)).toBe(true); // and drawn at its new place
   // the shape itself did not move, and no rubber-band selection happened
   const box = await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].getBoundingRect());
   expect(Math.round(box.left)).toBeLessThanOrEqual(300);
