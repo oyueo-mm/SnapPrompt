@@ -18,7 +18,7 @@ import { History } from '../core/history';
 import { lines, snapBox } from '../core/snap';
 import { dragRect, intersects, type IRect } from '../core/crop';
 import { align, type AlignOp, type Box, canAlign, gapBetween } from '../core/align';
-import { formatMeasurement, move, numberMap, prune, uid } from '../core/instructions';
+import { formatMeasurement, move, numberMap, pending, prune, uid } from '../core/instructions';
 import type { Instruction, Style, Tool } from '../core/types';
 import { badgeHit, drawBadges, flatten } from './badges';
 import { Obscure, type Role, Segment, setObscureSource } from './shapes';
@@ -650,12 +650,12 @@ export class Editor {
   }
 
   private publishPages() {
-    const offset = this.pages.slice(0, this.pageIndex).reduce((n, p) => n + p.instructions.length, 0);
+    const offset = this.pages.slice(0, this.pageIndex).reduce((n, p) => n + pending(p.instructions).length, 0);
     this.set({
       pages: this.pages.map((p, i) => ({
         id: p.id,
         imageId: p.imageId,
-        count: i === this.pageIndex ? this.state.instructions.length : p.instructions.length,
+        count: pending(i === this.pageIndex ? this.state.instructions : p.instructions).length,
       })),
       pageIndex: this.pageIndex,
       numberOffset: offset,
@@ -721,7 +721,7 @@ export class Editor {
     let offset = 0;
     return this.pages.map((page) => {
       const r = { page, offset, image: page.imageId ? (this.images.get(page.imageId) ?? null) : null };
-      offset += page.instructions.length;
+      offset += pending(page.instructions).length;
       return r;
     });
   }
@@ -957,7 +957,7 @@ export class Editor {
   }
 
   selectAll() {
-    const objs = this.canvas.getObjects();
+    const objs = this.canvas.getObjects().filter((o) => o.visible !== false);
     if (!objs.length) return;
     this.setTool('select');
     this.canvas.setActiveObject(objs.length === 1 ? objs[0] : new ActiveSelection(objs, { canvas: this.canvas }));
@@ -989,6 +989,23 @@ export class Editor {
       }
     }
     this.set({ instructions: this.state.instructions.filter((i) => i.id !== id), focusSid: null });
+    this.commit();
+  }
+
+  /** Check off / bring back an instruction; its mark is hidden while checked off (so it stays out of exports). */
+  setDone(id: string, done: boolean) {
+    const ins = this.state.instructions.find((i) => i.id === id);
+    if (!ins || !!ins.done === done) return;
+    const o = ins.objectId ? this.canvas.getObjects().find((x) => x.sid === ins.objectId) : undefined;
+    if (o) {
+      if (done && this.canvas.getActiveObjects().includes(o)) this.canvas.discardActiveObject();
+      o.set({ visible: !done });
+    }
+    this.set({
+      instructions: this.state.instructions.map((i) => (i.id !== id ? i : done ? { ...i, done: true } : { id: i.id, objectId: i.objectId, text: i.text })),
+      focusSid: done && ins.objectId === this.state.focusSid ? null : this.state.focusSid,
+    });
+    this.canvas.requestRenderAll();
     this.commit();
   }
 

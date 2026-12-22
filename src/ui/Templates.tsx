@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { addTemplate, applyTemplate, normalizeTemplates, removeTemplate } from '../core/templates';
+import { displayNumbers } from '../core/instructions';
 import type { Editor, EditorState } from '../engine/editor';
 import { prefs } from '../storage/db';
 import { Icon } from './icons';
@@ -27,7 +28,7 @@ export function Templates({ ed, state, targetId, focus }: Props) {
     return () => window.removeEventListener('pointerdown', close);
   }, [open]);
 
-  const target = state.instructions.find((i) => i.id === targetId) ?? null;
+  const target = state.instructions.find((i) => i.id === targetId && !i.done) ?? null;
   const insert = (phrase: string) => {
     const id = target?.id ?? ed.addInstruction();
     const cur = target?.text ?? '';
@@ -44,7 +45,7 @@ export function Templates({ ed, state, targetId, focus }: Props) {
       </button>
       {open && (
         <div className="tpl-pop" role="menu">
-          <div className="muted tpl-hint">{target ? `지시 ${state.instructions.indexOf(target) + 1 + state.numberOffset}에 추가` : '새 지시로 추가'}</div>
+          <div className="muted tpl-hint">{target ? `지시 ${displayNumbers(state.instructions, state.numberOffset)[state.instructions.indexOf(target)]}에 추가` : '새 지시로 추가'}</div>
           {list.map((t) => (
             <div className="tpl-row" key={t}>
               <button role="menuitem" onClick={() => insert(t)}>

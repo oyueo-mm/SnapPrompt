@@ -1,4 +1,4 @@
-import { toMarkdownPages } from '../core/instructions';
+import { pending, toMarkdownPages } from '../core/instructions';
 import type { CopyMode } from '../core/types';
 import type { Editor, Toast } from '../engine/editor';
 import { download, writeClipboard } from '../export/clipboard';
@@ -23,7 +23,7 @@ export function promptText(ed: Editor) {
   );
 }
 
-export const allInstructionsOf = (ed: Editor) => ed.allPages().flatMap((p) => p.page.instructions);
+export const allInstructionsOf = (ed: Editor) => ed.allPages().flatMap((p) => pending(p.page.instructions));
 const allInstructions = allInstructionsOf;
 
 /** Annotated screenshots at original resolution, stacked when there are several. */

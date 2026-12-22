@@ -18,6 +18,8 @@ import { isDesktop, onDesktopCapture } from './pwa/desktop';
 import { EmptyCapture } from './ui/CaptureMenu';
 import { loadSample } from './ui/sample';
 import { Toolbar } from './ui/Toolbar';
+import { RecentDialog } from './ui/Recent';
+import { archiveCurrent, openRecent } from './storage/recent';
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select', c: 'crop', r: 'rect', o: 'ellipse', a: 'arrow', l: 'line', p: 'pen', t: 'text',
@@ -52,6 +54,7 @@ export default function App() {
   const [copiedRev, setCopiedRev] = useState<number | null>(null);
   const [theme, setTheme] = useState<Theme>(() => prefs.get('theme', 'system'));
   const [help, setHelp] = useState(false);
+  const [recent, setRecent] = useState(false);
   const [panelOpen, setPanelOpen] = useState(() => prefs.get('panelOpen', true));
   const [panelW, setPanelW] = useState(() => prefs.get('panelW', 320));
   const [focusIns, setFocusIns] = useState<{ sid: string; n: number } | null>(null);
@@ -175,6 +178,26 @@ export default function App() {
     loadSample(ed)
       .then((id) => (sampleId.current = id))
       .catch((err) => showToast({ text: String((err as Error).message), kind: 'error' }));
+  };
+
+  /** "새 작업": the current work goes to the recent list (the example is just dropped), then the editor starts empty. */
+  const newWork = async () => {
+    if (!ed) return;
+    const isSample = !!sampleId.current && ed.allPages().some((p) => p.image?.id === sampleId.current);
+    let kept: string | null = null;
+    if (!isSample) {
+      try {
+        kept = await archiveCurrent(ed);
+      } catch {
+        // storage unavailable: fall back to plain clearing, which undo can still bring back
+      }
+    }
+    ed.clearAll();
+    showToast(
+      kept
+        ? { text: '새로 시작합니다. 이전 작업은 최근 작업에 보관했습니다', actions: [{ label: '다시 열기', run: () => void openRecent(ed, kept!) }] }
+        : { text: '비웠습니다', actions: [{ label: '실행 취소', run: () => void ed.undo() }] },
+    );
   };
 
   const loadFile = useCallback(
@@ -438,6 +461,8 @@ export default function App() {
           toast={showToast}
           clipWatch={clipWatch}
           setClipWatch={setClipWatch}
+          onNewWork={() => void newWork()}
+          onRecent={() => setRecent(true)}
         />
       )}
       <div className="main">
@@ -461,6 +486,10 @@ export default function App() {
               <div className="muted">
                 <button className="link" onClick={startSample}>
                   예시로 해보기
+                </button>
+                {' · '}
+                <button className="link" onClick={() => setRecent(true)} data-testid="empty-recent">
+                  최근 작업
                 </button>
               </div>
             </div>
@@ -506,6 +535,7 @@ export default function App() {
         </div>
       )}
       {help && <Help onClose={() => setHelp(false)} />}
+      {ed && recent && <RecentDialog ed={ed} onClose={() => setRecent(false)} toast={showToast} />}
       {compare && ed && state && state.pages.length > 1 && (() => {
         const cur = state.pageIndex;
         const prev = cur > 0 ? cur - 1 : 1;

@@ -56,6 +56,7 @@ const P: Record<string, ReactNode> = {
   panel: <path d="M3 4h14v12H3zM12 4v12" />,
   drag: <path d="M7 5h.01M13 5h.01M7 10h.01M13 10h.01M7 15h.01M13 15h.01" strokeWidth="2.5" strokeLinecap="round" />,
   close: <path d="M5 5l10 10M15 5L5 15" />,
+  check: <path d="M4 10.5l4 4 8-9" />,
   capture: <path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3M7 8h6v4H7z" />,
 };
 

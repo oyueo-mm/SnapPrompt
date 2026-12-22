@@ -3,13 +3,22 @@ import type { Instruction, Measurement } from './types';
 export const uid = (): string =>
   (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 12);
 
-/** objectId -> display number (1-based). Derived from instruction order so reordering never breaks links. */
+/** Instructions still to send (not checked off). */
+export const pending = (list: Instruction[]): Instruction[] => (list.some((i) => i.done) ? list.filter((i) => !i.done) : list);
+
+/** objectId -> display number (1-based). Derived from the order of pending instructions so reordering or checking off never breaks links. */
 export function numberMap(list: Instruction[], offset = 0): Map<string, number> {
   const m = new Map<string, number>();
-  list.forEach((ins, i) => {
+  pending(list).forEach((ins, i) => {
     if (ins.objectId) m.set(ins.objectId, offset + i + 1);
   });
   return m;
+}
+
+/** instruction id -> display number, or null for checked-off ones. */
+export function displayNumbers(list: Instruction[], offset = 0): (number | null)[] {
+  let n = offset;
+  return list.map((i) => (i.done ? null : ++n));
 }
 
 export function move<T>(list: T[], from: number, to: number): T[] {
@@ -71,7 +80,8 @@ export function toMarkdown(list: Instruction[], opts: PromptOptions): string {
 }
 
 /** Numbers continue across screenshots so they match the badges drawn on each image. */
-export function toMarkdownPages(groups: Instruction[][], opts: PromptOptions): string {
+export function toMarkdownPages(all: Instruction[][], opts: PromptOptions): string {
+  const groups = all.map(pending);
   const total = groups.reduce((n, g) => n + g.length, 0);
   if (total === 0) return '';
   const lines: string[] = [];
