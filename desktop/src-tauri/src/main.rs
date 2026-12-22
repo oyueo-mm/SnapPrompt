@@ -49,6 +49,7 @@ struct Area(Mutex<Option<AreaSource>>);
 struct Current(Mutex<Settings>);
 
 struct TrayItems {
+    open: MenuItem<Wry>,
     area: MenuItem<Wry>,
     full: MenuItem<Wry>,
 }
@@ -322,7 +323,7 @@ fn register(app: &AppHandle, s: &Settings) -> Result<(), String> {
     match failed.first() {
         None => Ok(()),
         Some(label) => {
-            let accel = if *label == "영역 캡처" { &s.area } else { &s.full };
+            let accel = s.keys().into_iter().find(|(n, _)| n == label).map(|(_, a)| a).unwrap_or_default();
             Err(format!("{label} 단축키 {}를 등록할 수 없습니다 (다른 앱이 사용 중일 수 있음)", settings::label(accel)))
         }
     }
@@ -335,17 +336,13 @@ fn register_each(app: &AppHandle, s: &Settings) -> (Settings, Vec<&'static str>)
     let _ = gs.unregister_all();
     let mut ok = s.clone();
     let mut failed = Vec::new();
-    for (label, accel) in [("영역 캡처", s.area.as_str()), ("전체 화면 캡처", s.full.as_str())] {
+    for (label, accel) in s.keys() {
         if accel.is_empty() {
             continue;
         }
         if parse(accel).and_then(|sc| gs.register(sc).map_err(|e| e.to_string())).is_err() {
             failed.push(label);
-            if label == "영역 캡처" {
-                ok.area.clear();
-            } else {
-                ok.full.clear();
-            }
+            ok.clear(label);
         }
     }
     (ok, failed)
@@ -353,6 +350,7 @@ fn register_each(app: &AppHandle, s: &Settings) -> (Settings, Vec<&'static str>)
 
 fn update_tray(app: &AppHandle, s: &Settings) {
     if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.open.set_text(settings::menu_text("SnapPrompt 열기", &s.open));
         let _ = items.area.set_text(settings::menu_text("영역 캡처", &s.area));
         let _ = items.full.set_text(settings::menu_text("전체 화면 캡처", &s.full));
     }
@@ -363,7 +361,9 @@ fn update_tray(app: &AppHandle, s: &Settings) {
 
 fn on_shortcut(app: &AppHandle, sc: &Shortcut) {
     let s = app.state::<Current>().0.lock().unwrap().clone();
-    if parse(&s.area).ok().as_ref() == Some(sc) {
+    if parse(&s.open).ok().as_ref() == Some(sc) {
+        show_main(app);
+    } else if parse(&s.area).ok().as_ref() == Some(sc) {
         capture(app, Kind::Area);
     } else if parse(&s.full).ok().as_ref() == Some(sc) {
         capture(app, Kind::Full);
@@ -406,10 +406,10 @@ fn main() {
             *app.state::<Current>().0.lock().unwrap() = s.clone();
             let area = MenuItem::with_id(app, "area", settings::menu_text("영역 캡처", &s.area), true, None::<&str>)?;
             let full = MenuItem::with_id(app, "full", settings::menu_text("전체 화면 캡처", &s.full), true, None::<&str>)?;
-            let open = MenuItem::with_id(app, "open", "SnapPrompt 열기", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", settings::menu_text("SnapPrompt 열기", &s.open), true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&area, &full, &open, &quit])?;
-            app.manage(TrayItems { area, full });
+            let menu = Menu::with_items(app, &[&open, &area, &full, &quit])?;
+            app.manage(TrayItems { open: open.clone(), area, full });
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().cloned().ok_or("no icon")?)
                 .tooltip(settings::menu_text("SnapPrompt — 영역 캡처", &s.area))

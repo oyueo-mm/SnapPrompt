@@ -19,16 +19,18 @@ if (-not $proc) { throw 'app process not running 12s after launch' }
 if (-not $proc.Path.StartsWith($pkg.InstallLocation, [StringComparison]::OrdinalIgnoreCase)) { throw "unexpected path $($proc.Path)" }
 Write-Output "running from package: $($proc.Path)"
 
-# Ctrl+Shift+2 should already be registered by the app: registering it again must fail with 1409.
+# The default shortcuts should already be registered by the app: registering again must fail with 1409.
 Add-Type -Namespace W -Name Hk -MemberDefinition @'
 [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(System.IntPtr h, int id, uint mods, uint vk);
 [DllImport("user32.dll")] public static extern bool UnregisterHotKey(System.IntPtr h, int id);
 '@
-$ok = [W.Hk]::RegisterHotKey([IntPtr]::Zero, 0x5350, 0x0002 -bor 0x0004 -bor 0x4000, 0x32)  # CTRL|SHIFT|NOREPEAT, '2'
-$err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-if ($ok) { [W.Hk]::UnregisterHotKey([IntPtr]::Zero, 0x5350) | Out-Null; throw 'global hotkey not held by the packaged app' }
-if ($err -ne 1409) { throw "unexpected RegisterHotKey error $err" }
-Write-Output 'global hotkey Ctrl+Shift+2 held by packaged app'
+foreach ($vk in 0x31, 0x32, 0x33) {   # Ctrl+Shift+1 open editor, +2 area capture, +3 full screen
+  $ok = [W.Hk]::RegisterHotKey([IntPtr]::Zero, 0x5350, 0x0002 -bor 0x0004 -bor 0x4000, $vk)  # CTRL|SHIFT|NOREPEAT
+  $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+  if ($ok) { [W.Hk]::UnregisterHotKey([IntPtr]::Zero, 0x5350) | Out-Null; throw "global hotkey Ctrl+Shift+$([char]$vk) not held by the packaged app" }
+  if ($err -ne 1409) { throw "unexpected RegisterHotKey error $err" }
+  Write-Output "global hotkey Ctrl+Shift+$([char]$vk) held by packaged app"
+}
 
 # Visual + functional checks. Screenshots go to $ShotDir for a human/Claude to look at.
 New-Item -ItemType Directory -Force -Path $ShotDir | Out-Null

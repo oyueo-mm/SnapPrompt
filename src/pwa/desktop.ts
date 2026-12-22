@@ -13,6 +13,8 @@ export interface CaptureSettings {
   area: string;
   /** accelerator for full-screen capture ("" = none) */
   full: string;
+  /** accelerator that just brings up the editor window ("" = none) */
+  open: string;
   /** full-screen capture: monitor under the cursor, or all monitors in one image */
   monitor: 'cursor' | 'all';
 }
@@ -39,7 +41,16 @@ export function onDesktopCapture(onImage: (png: Blob, crop: boolean) => void, on
 }
 
 export const captureNow = (area = true) => void tauri()?.core.invoke('capture_now', { area });
-export const getCaptureSettings = () => tauri()?.core.invoke<CaptureSettings>('get_settings') ?? Promise.resolve(null);
+export const DEFAULT_CAPTURE: CaptureSettings = { open: 'Ctrl+Shift+Digit1', area: 'Ctrl+Shift+Digit2', full: 'Ctrl+Shift+Digit3', monitor: 'cursor' };
+export const getCaptureSettings = () =>
+  tauri()
+    ?.core.invoke<CaptureSettings>('get_settings')
+    .then((s) => ({ ...s, open: s.open ?? '' })) ?? Promise.resolve(null);
+/** Accelerators that are set twice (same key for two actions). */
+export const duplicateKeys = (s: CaptureSettings) => {
+  const keys = [s.open, s.area, s.full].filter(Boolean);
+  return keys.length !== new Set(keys).size;
+};
 /** Saves and re-registers the shortcuts; rejects with a Korean message (e.g. key owned by another app). */
 export const setCaptureSettings = (next: CaptureSettings) =>
   tauri()?.core.invoke<CaptureSettings>('set_settings', { next }) ?? Promise.reject(new Error('데스크톱 앱이 아닙니다'));

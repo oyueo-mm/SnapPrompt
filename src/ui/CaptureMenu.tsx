@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { accelLabel, accelProblem, fromKeyEvent } from '../core/hotkey';
 import type { Toast } from '../engine/editor';
-import { captureNow, type CaptureSettings, getCaptureSettings, setCaptureSettings } from '../pwa/desktop';
+import { captureNow, type CaptureSettings, DEFAULT_CAPTURE, duplicateKeys, getCaptureSettings, setCaptureSettings } from '../pwa/desktop';
 import { Icon } from './icons';
 
 /** Desktop app only: capture commands and the capture settings (shortcuts, monitors). */
@@ -38,7 +38,7 @@ export function CaptureMenu({ toast }: { toast: (t: Toast) => void }) {
           onSaved={(s) => {
             setCur(s);
             setDialog(false);
-            toast({ text: `저장했습니다 · 영역 ${accelLabel(s.area)} · 전체 ${accelLabel(s.full)}`, kind: 'ok' });
+            toast({ text: `저장했습니다 · 열기 ${accelLabel(s.open)} · 영역 ${accelLabel(s.area)} · 전체 ${accelLabel(s.full)}`, kind: 'ok' });
           }}
         />
       )}
@@ -86,7 +86,7 @@ function CaptureSettingsDialog({ initial, onClose, onSaved }: { initial: Capture
   const [s, setS] = useState(initial);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const same = s.area !== '' && s.area === s.full;
+  const same = duplicateKeys(s);
   return (
     <div className="help" role="dialog" aria-label="캡처 설정" onClick={onClose}>
       <form
@@ -99,6 +99,7 @@ function CaptureSettingsDialog({ initial, onClose, onSaved }: { initial: Capture
           setCaptureSettings(s).then(onSaved, (x) => setErr(String((x as Error)?.message ?? x))).finally(() => setBusy(false));
         }}
       >
+        <KeyField label="SnapPrompt 열기" value={s.open} onChange={(open) => setS({ ...s, open })} testid="key-open" />
         <KeyField label="영역 캡처" value={s.area} onChange={(area) => setS({ ...s, area })} testid="key-area" />
         <KeyField label="전체 화면 캡처" value={s.full} onChange={(full) => setS({ ...s, full })} testid="key-full" />
         <fieldset>
@@ -110,11 +111,11 @@ function CaptureSettingsDialog({ initial, onClose, onSaved }: { initial: Capture
             <input type="radio" name="mon" checked={s.monitor === 'all'} onChange={() => setS({ ...s, monitor: 'all' })} data-testid="mon-all" /> 모든 모니터 (한 이미지)
           </label>
         </fieldset>
-        <p className="muted">영역 캡처는 마우스가 있는 모니터에서 선택합니다. 입력란에서 Backspace는 단축키 없음.</p>
-        {same && <em className="err">두 단축키가 같습니다</em>}
+        <p className="muted">열기는 캡처 없이 편집기 창만 띄웁니다(다른 앱 사용 중에도). 영역 캡처는 마우스가 있는 모니터에서 선택합니다. 입력란에서 Backspace는 단축키 없음.</p>
+        {same && <em className="err">같은 단축키가 두 번 쓰였습니다</em>}
         {err && <em className="err" data-testid="capture-settings-error">{err}</em>}
         <div className="row-end">
-          <button type="button" className="txtbtn" onClick={() => setS({ area: 'Ctrl+Shift+Digit2', full: 'Ctrl+Shift+Digit3', monitor: 'cursor' })}>
+          <button type="button" className="txtbtn" onClick={() => setS(DEFAULT_CAPTURE)}>
             기본값
           </button>
           <span className="grow" />
