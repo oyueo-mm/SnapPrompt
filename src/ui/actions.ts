@@ -1,10 +1,10 @@
-import { pending, toMarkdownPages } from '../core/instructions';
+import { guideLines, itemText, pending, toMarkdownPages } from '../core/instructions';
 import type { CopyMode } from '../core/types';
 import type { Editor, Toast } from '../engine/editor';
 import { download, writeClipboard } from '../export/clipboard';
 import { composite, stack, toBlob } from '../export/composite';
 import { CanvasTooLarge, canvasFits, stackSize } from '../core/layout';
-import { getHeader } from './HeaderDialog';
+import { getHeader, getPromptExtras } from './HeaderDialog';
 
 export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
   { id: 'both', label: '이미지+텍스트', hint: '한 번의 붙여넣기로 이미지와 지시문 (ChatGPT는 텍스트만 받음)' },
@@ -14,25 +14,44 @@ export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
   { id: 'text', label: '텍스트만', hint: '번호별 Markdown 지시문' },
 ];
 
+const redactionsIn = (objects: string) => objects.split('"role":"redact"').length - 1;
+
 export function promptText(ed: Editor) {
   const pages = ed.allPages();
   const imageCount = pages.filter((p) => p.image).length;
+  const extras = getPromptExtras();
   return toMarkdownPages(
     pages.map((p) => p.page.instructions),
-    { imageCount, hasMeasurements: ed.getState().hasMeasurements, header: getHeader(), dpr: ed.getState().dpr },
+    {
+      imageCount,
+      hasMeasurements: ed.getState().hasMeasurements,
+      header: getHeader(),
+      dpr: ed.getState().dpr,
+      marks: extras.positions ? pages.map((p) => (p.image ? p.page.marks : undefined)) : undefined,
+      guide: extras.guide ? { redactions: pages.reduce((n, p) => n + (p.image ? redactionsIn(p.page.objects) : 0), 0) } : undefined,
+    },
   );
 }
 
-export const allInstructionsOf = (ed: Editor) => ed.allPages().flatMap((p) => pending(p.page.instructions));
-const allInstructions = allInstructionsOf;
+/** What the composite image prints below the screenshots: the same items and notes as the copied text. */
+export function compositeText(ed: Editor): { items: string[]; notes: string[] } {
+  const pages = ed.allPages();
+  const extras = getPromptExtras();
+  const items = pages.flatMap((p) =>
+    pending(p.page.instructions).map((ins) => itemText(ins, extras.positions && p.image && ins.objectId ? p.page.marks?.[ins.objectId] : undefined)),
+  );
+  const imageCount = pages.filter((p) => p.image).length;
+  const notes = extras.guide && items.length ? guideLines(imageCount, pages.reduce((n, p) => n + (p.image ? redactionsIn(p.page.objects) : 0), 0)) : [];
+  return { items, notes };
+}
 
 /** Annotated screenshots at original resolution, stacked when there are several. */
 async function imageBlob(ed: Editor, withText: boolean): Promise<Blob> {
   const pages = await ed.renderAllPages();
   if (!pages.length) throw new Error('이미지가 없습니다');
   const img = stack(pages);
-  const ins = allInstructions(ed);
-  return toBlob(withText && ins.length ? composite(img, ins) : img);
+  const t = compositeText(ed);
+  return toBlob(withText && t.items.length ? composite(img, t.items, t.notes) : img);
 }
 
 /** Sequence state: step through each screenshot, then the text. Resets after 2 minutes. */
@@ -46,7 +65,7 @@ const fallbacks = (ed: Editor, toast: (t: Toast) => void): Toast['actions'] => [
 ];
 
 /** Must be invoked directly from a click/keydown handler (clipboard needs the user gesture). */
-export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void): Promise<boolean> {
+export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void, hint?: string): Promise<boolean> {
   const text = promptText(ed);
   const pages = ed
     .allPages()
@@ -106,7 +125,7 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
   const pending = writeClipboard(parts);
   toast({ text: '복사 중…' });
   const r = await pending;
-  if (r.ok) toast({ text: label, kind: 'ok' });
+  if (r.ok) toast({ text: hint && parts.png ? `${label} · ${hint}` : label, kind: 'ok' });
   else toast({ text: `복사 실패 — 클립보드에는 이전 내용이 남아 있습니다. ${r.reason}`, kind: 'error', actions: fallbacks(ed, toast) });
   return r.ok;
 }

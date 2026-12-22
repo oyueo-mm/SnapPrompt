@@ -1,19 +1,18 @@
 import { CanvasTooLarge, canvasFits, compositeLayout, stackSize, wrapText } from '../core/layout';
-import type { Instruction } from '../core/types';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 
 /** Image (original size, never scaled) + numbered instruction list rendered below it. */
-export function composite(img: HTMLCanvasElement, list: Instruction[]): HTMLCanvasElement {
+export function composite(img: HTMLCanvasElement, items: string[], notes: string[] = []): HTMLCanvasElement {
   const probe = document.createElement('canvas').getContext('2d')!;
   const blocks = (width: number, font: number) => {
     probe.font = `500 ${font}px ${FONT}`;
     const numW = probe.measureText('00. ').width;
-    return list.map((ins, i) => ({
-      n: `${i + 1}.`,
-      lines: wrapText(ins.text.trim() || '(이미지의 표시 참고)', width - numW, (s) => probe.measureText(s).width),
-      numW,
-    }));
+    const measure = (s: string) => probe.measureText(s).width;
+    return [
+      ...items.map((text, i) => ({ n: `${i + 1}.`, lines: wrapText(text, width - numW, measure), numW, note: false })),
+      ...notes.map((text) => ({ n: '', lines: wrapText(text, width, measure), numW: 0, note: true })),
+    ];
   };
   const lh = (f: number) => Math.round(f * 1.5);
   const textHeight = (width: number, font: number) =>
@@ -36,7 +35,7 @@ export function composite(img: HTMLCanvasElement, list: Instruction[]): HTMLCanv
     ctx.fillStyle = '#e5484d';
     ctx.fillText(b.n, L.padding, y);
     ctx.font = `500 ${L.fontSize}px ${FONT}`;
-    ctx.fillStyle = '#111418';
+    ctx.fillStyle = b.note ? '#5b6470' : '#111418';
     for (const line of b.lines) {
       ctx.fillText(line, L.padding + b.numW, y);
       y += lh(L.fontSize);

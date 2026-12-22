@@ -8,11 +8,25 @@ export const getHeader = (): string => {
   return typeof v === 'string' ? v.slice(0, MAX_HEADER) : '';
 };
 
+export interface PromptExtras {
+  /** add each mark's position (% of its screenshot) */
+  positions: boolean;
+  /** closing notes: marks are ours, redactions, leave unmarked parts alone */
+  guide: boolean;
+}
+
+export const getPromptExtras = (): PromptExtras => {
+  const v = prefs.get<Partial<PromptExtras> | null>('promptExtras', null);
+  return { positions: v?.positions !== false, guide: v?.guide !== false };
+};
+
 /** First line(s) of every copied prompt. Empty = built-in sentence. Stored on this device only. */
 export function HeaderDialog({ onClose, toast }: { onClose: () => void; toast: (t: Toast) => void }) {
   const [v, setV] = useState(getHeader);
+  const [extras, setExtras] = useState(getPromptExtras);
   const save = (next: string) => {
     prefs.set('promptHeader', next.trim());
+    prefs.set('promptExtras', extras);
     toast({ text: next.trim() ? '머리말을 저장했습니다' : '기본 머리말을 사용합니다', kind: 'ok' });
     onClose();
   };
@@ -35,6 +49,14 @@ export function HeaderDialog({ onClose, toast }: { onClose: () => void; toast: (
           }}
         />
         <p className="muted">비우면 기본 문장. {'{n}'}은 이미지 수로 바뀝니다. 이 기기에만 저장됩니다.</p>
+        <label className="chk-row">
+          <input type="checkbox" checked={extras.positions} data-testid="extra-positions" onChange={(e) => setExtras({ ...extras, positions: e.target.checked })} />
+          지시마다 표시 위치 넣기 (예: 위치: 가로 12~30%, 세로 40~55%)
+        </label>
+        <label className="chk-row">
+          <input type="checkbox" checked={extras.guide} data-testid="extra-guide" onChange={(e) => setExtras({ ...extras, guide: e.target.checked })} />
+          끝에 안내 붙이기 (표시는 덧붙인 것, 가린 영역 수, 표시 안 한 곳은 그대로)
+        </label>
         <div className="hdr-btns">
           <button className="txtbtn" onClick={() => save('')} disabled={!v && !getHeader()}>
             기본값

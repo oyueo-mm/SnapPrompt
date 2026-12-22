@@ -48,6 +48,34 @@ export function formatMeasurement(m: Measurement, dpr = 1): string {
   return `${base} ≈ CSS ${r(m.distance / dpr)}px (가로 ${r(Math.abs(m.dx) / dpr)}, 세로 ${r(Math.abs(m.dy) / dpr)}) @${dpr}x`;
 }
 
+/** Bounds of a mark as fractions of its screenshot: [left, top, right, bottom], each 0..1. */
+export type MarkBox = [number, number, number, number];
+
+const pct = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 100);
+
+/** Where a mark sits, so the model can match it without reading the badge: "(위치: 가로 12~30%, 세로 40~55%)". */
+export function positionText(b: MarkBox): string {
+  const span = (a: number, z: number) => (pct(a) === pct(z) ? `${pct(a)}%` : `${pct(a)}~${pct(z)}%`);
+  return `(위치: 가로 ${span(b[0], b[2])}, 세로 ${span(b[1], b[3])})`;
+}
+
+/** One instruction as sent: its text (or a fallback) with the mark's position after the first line. */
+export function itemText(ins: Instruction, box?: MarkBox): string {
+  const text = ins.text.trim() || '(이미지의 표시 참고)';
+  if (!box) return text;
+  const [first, ...rest] = text.split(/\r?\n/);
+  return [`${first} ${positionText(box)}`, ...rest].join('\n');
+}
+
+/** Closing notes that keep the model from treating our marks as part of the UI or changing unmarked parts. */
+export function guideLines(imageCount: number, redactions: number): string[] {
+  if (imageCount < 1) return [];
+  const out = ['※ 번호 원과 표시 도형은 제가 덧붙인 것이며 원래 화면에는 없습니다.'];
+  if (redactions > 0) out.push(`※ 단색으로 덮은 영역 ${redactions}곳은 민감한 정보를 가린 것입니다. 원래 화면의 일부로 보지 마세요.`);
+  out.push('※ 표시하지 않은 부분은 바꾸지 말아 주세요.');
+  return out;
+}
+
 export interface PromptOptions {
   /** number of images included with the prompt */
   imageCount: number;
@@ -56,6 +84,10 @@ export interface PromptOptions {
   header?: string;
   /** screen scale used for CSS px conversion of measurements (1 = none) */
   dpr?: number;
+  /** per group: mark bounds by object sid, to add positions */
+  marks?: (Record<string, MarkBox> | undefined)[];
+  /** closing notes (see guideLines); undefined = none */
+  guide?: { redactions: number };
 }
 
 export const MAX_HEADER = 500;
@@ -94,8 +126,8 @@ export function toMarkdownPages(all: Instruction[][], opts: PromptOptions): stri
     } else if (gi === 0 || list.length) lines.push('');
     list.forEach((ins) => {
       n++;
-      const text = ins.text.trim() || '(이미지의 표시 참고)';
-      const [first, ...rest] = text.split(/\r?\n/);
+      const box = ins.objectId ? opts.marks?.[gi]?.[ins.objectId] : undefined;
+      const [first, ...rest] = itemText(ins, box).split(/\r?\n/);
       lines.push(`${n}. ${first}`);
       for (const r of rest) lines.push(`   ${r}`);
     });
@@ -107,6 +139,13 @@ export function toMarkdownPages(all: Instruction[][], opts: PromptOptions): stri
         ? `※ 측정값은 스크린샷 이미지 픽셀 기준이며, "CSS"는 화면 배율 ${opts.dpr}x로 나눈 환산값입니다.`
         : '※ 측정값은 스크린샷 이미지 픽셀 기준이며, 화면 배율(DPR)에 따라 CSS 픽셀과 다를 수 있습니다.',
     );
+  }
+  if (opts.guide) {
+    const g = guideLines(opts.imageCount, opts.guide.redactions);
+    if (g.length) {
+      if (!opts.hasMeasurements) lines.push('');
+      lines.push(...g);
+    }
   }
   return lines.join('\n');
 }

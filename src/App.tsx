@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { type CopyPrefs, fromLink, normalize, prefsKey, resolveMode } from './core/targets';
+import { type CopyPrefs, fromLink, normalize, pasteHint, prefsKey, resolveMode } from './core/targets';
 import type { Style, Tool } from './core/types';
 import { Editor, type Toast } from './engine/editor';
 import { describeSaveError, idbGet, idbSet, prefs, requestPersist } from './storage/db';
@@ -283,7 +283,7 @@ export default function App() {
       setAdBusy(true);
       showToast({ text: 'AgentDock으로 보내는 중…' });
       try {
-        const r = await sendToAgentDock(ed, adLink, copyPrefs.target, copyMode, () => {
+        const r = await sendToAgentDock(ed, adLink, copyPrefs.target === 'claudecode' ? 'other' : copyPrefs.target, copyMode, () => {
           setAdSentRev(rev);
           adUnconfirmedRev.current = null;
           showToast({ text: 'AgentDock이 늦게 확인했습니다 — 대기열에 추가됨', kind: 'ok' });
@@ -319,8 +319,8 @@ export default function App() {
     if (!ed) return;
     const rev = ed.getState().revision;
     setCopiedRev(null);
-    if (await copy(ed, copyMode, showToast)) setCopiedRev(rev);
-  }, [ed, copyMode, showToast]);
+    if (await copy(ed, copyMode, showToast, pasteHint(copyPrefs.target, /Windows/.test(navigator.userAgent)))) setCopiedRev(rev);
+  }, [ed, copyMode, showToast, copyPrefs.target]);
   copyAllRef.current = copyAll;
 
   // paste / drop

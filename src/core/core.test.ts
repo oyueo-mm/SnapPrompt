@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultHeader, displayNumbers, formatMeasurement, headerLine, MAX_HEADER, move, normalizeDpr, numberMap, prune, toHtml, toMarkdown, toMarkdownPages } from './instructions';
+import { defaultHeader, displayNumbers, guideLines, itemText, positionText, formatMeasurement, headerLine, MAX_HEADER, move, normalizeDpr, numberMap, prune, toHtml, toMarkdown, toMarkdownPages } from './instructions';
 import { History } from './history';
 import { canvasFits, compositeLayout, stackSize, wrapText } from './layout';
 
@@ -65,7 +65,7 @@ describe('layout', () => {
   });
 });
 
-import { fromLink, normalize, prefsKey, resolveMode, setMode } from './targets';
+import { fromLink, normalize, pasteHint, prefsKey, resolveMode, setMode } from './targets';
 
 describe('copy targets', () => {
   it('auto defaults per target, overrides remembered per target', () => {
@@ -237,5 +237,40 @@ describe('checked-off instructions', () => {
   });
   it('leave nothing to copy when all are done', () => {
     expect(toMarkdownPages([[{ id: 'x', text: '끝', done: true }]], { imageCount: 1, hasMeasurements: false })).toBe('');
+  });
+});
+
+describe('prompt positions and closing notes', () => {
+  it('adds the mark position after the first line only', () => {
+    expect(positionText([0.123, 0.4, 0.3, 0.552])).toBe('(위치: 가로 12~30%, 세로 40~55%)');
+    expect(positionText([0.5, 0.5, 0.502, 0.9])).toBe('(위치: 가로 50%, 세로 50~90%)');
+    expect(itemText({ id: 'a', text: '두 줄\n설명' }, [0, 0, 1, 1])).toBe('두 줄 (위치: 가로 0~100%, 세로 0~100%)\n설명');
+    const md = toMarkdownPages([[{ id: 'a', objectId: 'o1', text: '색 변경' }, { id: 'b', text: '여백' }]], {
+      imageCount: 1,
+      hasMeasurements: false,
+      marks: [{ o1: [0.1, 0.2, 0.3, 0.4] }],
+      guide: { redactions: 2 },
+    });
+    expect(md).toContain('1. 색 변경 (위치: 가로 10~30%, 세로 20~40%)\n2. 여백');
+    expect(md).toContain('2곳은 민감한 정보를 가린 것');
+    expect(md.trim().endsWith('표시하지 않은 부분은 바꾸지 말아 주세요.')).toBe(true);
+  });
+  it('has no notes without images, and no redaction line without redactions', () => {
+    expect(guideLines(0, 3)).toEqual([]);
+    expect(guideLines(1, 0).join()).not.toContain('가린');
+  });
+  it('sizes composite text by the long side so it survives the model downscale', () => {
+    const tall = compositeLayout(1200, 6000, () => 100).fontSize;
+    expect((tall * 1568) / 6000).toBeGreaterThanOrEqual(15.9);
+    expect(compositeLayout(1920, 1080, () => 100).fontSize).toBe(32);
+  });
+});
+
+describe('Claude Code target', () => {
+  it('copies one part at a time and tells which key pastes images', () => {
+    expect(resolveMode({ target: 'claudecode', overrides: {} })).toBe('sequence');
+    expect(pasteHint('claudecode', true)).toContain('Alt+V');
+    expect(pasteHint('claudecode', false)).toContain('Ctrl+V');
+    expect(pasteHint('claude', true)).toBeUndefined();
   });
 });

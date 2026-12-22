@@ -188,6 +188,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .hdr-dlg label { font-size: 12px; font-weight: 600; }
 .hdr-dlg textarea { width: 100%; resize: vertical; padding: 4px 6px; border: 1px solid var(--line); background: var(--input); color: var(--fg); border-radius: 3px; font: inherit; font-size: 13px; }
 .hdr-dlg p { margin: 0; }
+.hdr-dlg .chk-row { display: flex; align-items: center; gap: 6px; font-weight: 400; }
 .hdr-btns { display: flex; justify-content: flex-end; }
 .primary-t { border-color: var(--accent); }
 select.dpr { height: 24px; width: 72px; margin: 0 2px; font-size: 12px; border: 1px solid var(--line); background: var(--input); color: var(--fg); border-radius: 3px; }

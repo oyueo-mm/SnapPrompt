@@ -1,5 +1,5 @@
 import { type AdTarget, checkLimits, type Link, readAck, REASONS } from '../core/agentdock';
-import { allInstructionsOf, promptText } from './actions';
+import { compositeText, promptText } from './actions';
 import type { CopyMode } from '../core/types';
 import type { Editor } from '../engine/editor';
 import { composite, stack, toBlob } from '../export/composite';
@@ -46,7 +46,8 @@ export async function sendToAgentDock(
   let comp: Blob | undefined;
   if (mode === 'composite' && canvases.length) {
     try {
-      comp = await toBlob(composite(stack(canvases), allInstructionsOf(ed)));
+      const t = compositeText(ed);
+      comp = await toBlob(composite(stack(canvases), t.items, t.notes));
     } catch (e) {
       if (e instanceof CanvasTooLarge) return { kind: 'blocked', text: `${e.message}. 대상의 복사 방식을 바꾸거나 이미지를 나눠 보내세요` };
       throw e;
