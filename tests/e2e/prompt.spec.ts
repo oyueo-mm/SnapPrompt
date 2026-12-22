@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drag, dropPng, toPage } from './helpers';
+import { drag, dropPng, exportPixel, toPage } from './helpers';
 
 test.beforeEach(async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -73,4 +73,38 @@ test('instruction kind goes before its text in the copy, and survives undo/redo'
   expect(text).toMatch(/1\. \[버그\] 저장 버튼이 안 눌림/);
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('combobox', { name: '지시사항 1 종류' })).toHaveValue('');
+});
+
+const drawRectAt = async (page: import('@playwright/test').Page, x0: number, y0: number, x1: number, y1: number, text: string) => {
+  const a = await toPage(page, x0, y0);
+  const b = await toPage(page, x1, y1);
+  await page.keyboard.press('r');
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.type(text);
+  await page.keyboard.press('Escape');
+};
+
+test('number badge sits outside the marked box so it never covers what was marked', async ({ page }) => {
+  await dropPng(page, 1200, 800, '#336699');
+  await drawRectAt(page, 200, 200, 400, 300, '금액 확인');
+  // just inside the box's top-left corner: still the screenshot, not the badge
+  expect((await exportPixel(page, 208, 208)).px.slice(0, 3)).toEqual([0x33, 0x66, 0x99]);
+  // just outside that corner, toward where the badge centre is: badge colour
+  const out = (await exportPixel(page, 183, 191)).px; // badge centre ≈ (191,191), r = 12; left of the digit
+  expect(out[0]).toBeGreaterThan(0xc0);
+  expect(out[2]).toBeLessThan(0x80);
+});
+
+test('composite of a very long capture suggests sequence copy, and says what the positions refer to', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await dropPng(page, 800, 4000);
+  await drawRectAt(page, 100, 100, 300, 200, '버튼 키우기');
+  await page.getByTestId('target').selectOption('chatgpt');
+  await expect(page.getByTestId('mode')).toHaveValue('composite');
+  await page.getByTestId('copy-all').click();
+  await expect(page.locator('.toast')).toContainText('연속 복사로 나눠 붙이면', { timeout: 15_000 });
+  await expect(page.locator('.toast').getByRole('button', { name: '연속 복사' })).toBeVisible();
 });

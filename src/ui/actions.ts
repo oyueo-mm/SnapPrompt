@@ -1,4 +1,4 @@
-import { guideLines, itemText, pending, toMarkdownPages } from '../core/instructions';
+import { COMPOSITE_POSITION_NOTE, guideLines, itemText, pending, toMarkdownPages } from '../core/instructions';
 import type { CopyMode } from '../core/types';
 import type { Editor, Toast } from '../engine/editor';
 import { download, writeClipboard } from '../export/clipboard';
@@ -38,11 +38,22 @@ export function promptText(ed: Editor) {
 export function compositeText(ed: Editor): { items: string[]; notes: string[] } {
   const pages = ed.allPages();
   const extras = getPromptExtras();
-  const items = pages.flatMap((p) =>
-    pending(p.page.instructions).map((ins) => itemText(ins, extras.positions && p.image && ins.objectId ? p.page.marks?.[ins.objectId] : undefined)),
-  );
   const imageCount = pages.filter((p) => p.image).length;
-  const notes = extras.guide && items.length ? guideLines(imageCount, pages.reduce((n, p) => n + (p.image ? redactionsIn(p.page.objects) : 0), 0)) : [];
+  // stacked screenshots share one list, so each position names its screenshot
+  let imageNo = 0;
+  let positioned = false;
+  const items = pages.flatMap((p) => {
+    if (p.image) imageNo++;
+    return pending(p.page.instructions).map((ins) => {
+      const box = extras.positions && p.image && ins.objectId ? p.page.marks?.[ins.objectId] : undefined;
+      if (box) positioned = true;
+      return itemText(ins, box, box && imageCount > 1 ? imageNo : undefined);
+    });
+  });
+  const notes = [
+    ...(positioned ? [COMPOSITE_POSITION_NOTE] : []),
+    ...(extras.guide && items.length ? guideLines(imageCount, pages.reduce((n, p) => n + (p.image ? redactionsIn(p.page.objects) : 0), 0)) : []),
+  ];
   return { items, notes };
 }
 
@@ -64,6 +75,12 @@ const fallbacks = (ed: Editor, toast: (t: Toast) => void): Toast['actions'] => [
   { label: '텍스트만', run: () => void copy(ed, 'text', toast) },
   { label: 'PNG 저장', run: () => void savePng(ed, toast) },
 ];
+
+/** Stacked screenshots longer than 3:1 (e.g. a 1200×6000 scroll capture). */
+const tooLong = (sizes: { width: number; height: number }[]) => {
+  const s = stackSize(sizes);
+  return Math.max(s.width, s.height) > 3 * Math.min(s.width, s.height);
+};
 
 /** Must be invoked directly from a click/keydown handler (clipboard needs the user gesture). */
 export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void, hint?: string): Promise<boolean> {
@@ -126,7 +143,14 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
   const pending = writeClipboard(parts);
   toast({ text: '복사 중…' });
   const r = await pending;
-  if (r.ok) toast({ text: hint && parts.png ? `${label} · ${hint}` : label, kind: 'ok' });
+  if (r.ok && mode === 'composite' && hasImage && tooLong(pages.map((p) => p.image!))) {
+    // AI chats shrink the whole picture by its long side, so a very long one loses detail; separate images keep it
+    toast({
+      text: `${label} · 아주 긴 이미지라 AI가 줄여서 읽으면 글씨가 흐려질 수 있습니다. 연속 복사로 나눠 붙이면 더 정확합니다`,
+      kind: 'warn',
+      actions: [{ label: '연속 복사', run: () => void copy(ed, 'sequence', toast) }],
+    });
+  } else if (r.ok) toast({ text: hint && parts.png ? `${label} · ${hint}` : label, kind: 'ok' });
   else toast({ text: `복사 실패 — 클립보드에는 이전 내용이 남아 있습니다. ${r.reason}`, kind: 'error', actions: fallbacks(ed, toast) });
   return r.ok;
 }

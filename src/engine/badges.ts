@@ -1,7 +1,9 @@
 import { Group, Point, type FabricObject, type TMat2D } from 'fabric';
 import { Segment, polyScenePoints } from './shapes';
 
-export const badgeRadius = (imgW: number, imgH: number) => Math.max(11, Math.round(Math.max(imgW, imgH) / 100));
+/** Badge size follows the image, but by the short side too so very tall captures don't get huge badges. */
+export const badgeRadius = (imgW: number, imgH: number) =>
+  Math.max(11, Math.round(Math.min(Math.max(imgW, imgH) / 100, Math.min(imgW, imgH) / 60)));
 
 /** Scene-space axis-aligned bounds, valid for nested group children too. */
 export function sceneBounds(o: FabricObject) {
@@ -28,24 +30,41 @@ export function flatten(objs: FabricObject[]): FabricObject[] {
   return out;
 }
 
-function anchor(o: FabricObject, r: number) {
-  const p = defaultAnchor(o, r);
+function anchor(o: FabricObject, r: number, imgW: number, imgH: number) {
+  const p = defaultAnchor(o, r, imgW, imgH);
   return o.badgeOffset ? p.add(new Point(o.badgeOffset.x, o.badgeOffset.y)) : p;
 }
 
-function defaultAnchor(o: FabricObject, r: number) {
+/**
+ * Where the badge sits by default. For boxes it goes just outside a corner, so it never covers what
+ * was marked (an AI read "17300" as "27300" with the badge on top); the first corner with room wins.
+ */
+function defaultAnchor(o: FabricObject, r: number, imgW: number, imgH: number) {
   if (o instanceof Segment) {
     const [a, b] = polyScenePoints(o);
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
     return new Point(a.x - Math.cos(ang) * r * 1.3, a.y - Math.sin(ang) * r * 1.3);
   }
-  const b = sceneBounds(o);
-  return new Point(b.left, b.top);
+  return outsideCorner(sceneBounds(o), r, imgW, imgH);
+}
+
+export function outsideCorner(b: { left: number; top: number; right: number; bottom: number }, r: number, imgW: number, imgH: number) {
+  const d = r * 0.75; // circle centre this far out on both axes: it just touches the corner
+  const fits = (x: number, y: number) => x >= r && x <= imgW - r && y >= r && y <= imgH - r;
+  const corners: [number, number][] = [
+    [b.left - d, b.top - d],
+    [b.right + d, b.top - d],
+    [b.left - d, b.bottom + d],
+    [b.right + d, b.bottom + d],
+  ];
+  const hit = corners.find(([x, y]) => fits(x, y));
+  // no room outside (mark fills the image): fall back to the inside top-left corner
+  return hit ? new Point(hit[0], hit[1]) : new Point(b.left + r, b.top + r);
 }
 
 /** Badge centre in scene px, kept inside the image like the drawn badge. */
 function badgeCenter(o: FabricObject, r: number, imgW: number, imgH: number) {
-  const p = anchor(o, r);
+  const p = anchor(o, r, imgW, imgH);
   return new Point(Math.min(Math.max(p.x, r), imgW - r), Math.min(Math.max(p.y, r), imgH - r));
 }
 

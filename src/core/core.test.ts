@@ -282,3 +282,9 @@ describe('instruction intent', () => {
     expect(itemText({ id: 'c', text: '두 줄\n둘째', intent: 'ask' }, [0, 0, 0.5, 0.5])).toBe('[질문] 두 줄 (위치: 가로 0~50%, 세로 0~50%)\n둘째');
   });
 });
+
+describe('positions in a stacked composite', () => {
+  it('name the screenshot they refer to', () => {
+    expect(itemText({ id: 'a', text: '색' }, [0.1, 0.2, 0.3, 0.4], 2)).toBe('색 (이미지 2 위치: 가로 10~30%, 세로 20~40%)');
+  });
+});
