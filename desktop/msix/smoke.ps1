@@ -51,6 +51,23 @@ function Chord([byte[]]$keys) {
   [array]::Reverse($keys); foreach ($k in $keys) { [W.Kb]::keybd_event($k, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
 }
 Shot '1-launched'
+# Ctrl+Shift+1 must bring the editor to the front while another app has focus.
+Add-Type -Namespace W -Name Fg -MemberDefinition @'
+[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
+'@
+function FgPid { $p = 0; [W.Fg]::GetWindowThreadProcessId([W.Fg]::GetForegroundWindow(), [ref]$p) | Out-Null; $p }
+$np = Start-Process notepad.exe -PassThru
+Start-Sleep -Seconds 3
+$before = FgPid
+Chord @(0x11, 0x10, 0x31)           # Ctrl+Shift+1 → open editor
+Start-Sleep -Seconds 2
+$after = FgPid
+Shot '1b-after-open-hotkey'
+Get-Process -Id $np.Id -ErrorAction SilentlyContinue | Stop-Process -Force
+if ($before -eq $proc.Id) { Write-Output "::warning::app already in front before Ctrl+Shift+1 (notepad did not take focus)" }
+if ($after -ne $proc.Id) { throw "Ctrl+Shift+1 did not bring SnapPrompt to the front (foreground pid $after, app $($proc.Id), before $before)" }
+Write-Output "Ctrl+Shift+1 brought SnapPrompt to the front (from pid $before)"
 Chord @(0x11, 0x10, 0x32)           # Ctrl+Shift+2 → capture → editor with crop tool
 Start-Sleep -Seconds 4
 Shot '2-after-hotkey'
