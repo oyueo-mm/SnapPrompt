@@ -2,6 +2,7 @@
 // The editor itself is the same web build as the site (../../dist). Nothing leaves the device.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod filecopy;
 mod settings;
 
 use std::io::Cursor;
@@ -289,6 +290,19 @@ fn capture_now(app: AppHandle, area: Option<bool>) {
     capture(&app, if area.unwrap_or(true) { Kind::Area } else { Kind::Full });
 }
 
+/// Annotated PNG (raw request body) → temp file → clipboard as file + path text. Returns the path.
+#[tauri::command]
+fn copy_png_file(app: AppHandle, window: tauri::Window, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    only(&window, "main")?;
+    let tauri::ipc::InvokeBody::Raw(png) = request.body() else {
+        return Err("이미지 데이터가 없습니다".into());
+    };
+    let dir = app.path().temp_dir().map_err(|e| e.to_string())?.join("SnapPrompt");
+    let path = filecopy::save(&dir, png, std::time::SystemTime::now())?;
+    filecopy::to_clipboard(&path)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn get_settings(cur: State<'_, Current>) -> Settings {
     cur.0.lock().unwrap().clone()
@@ -394,7 +408,8 @@ fn main() {
             overlay_ready,
             overlay_done,
             get_settings,
-            set_settings
+            set_settings,
+            copy_png_file
         ])
         .setup(|app| {
             let handle = app.handle();

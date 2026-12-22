@@ -202,7 +202,9 @@ export class Editor {
     c.on('object:moving', ({ target, e }) => this.snap(target, e as MouseEvent));
     c.on('mouse:down', (e) => this.onDown(e));
     c.on('mouse:move', (e) => this.onMove(e));
-    c.on('mouse:up', () => {
+    c.on('mouse:up', (e) => {
+      // the last move can be dropped when the page is busy (fast flick, slow PC): size the shape from the release point too
+      if (this.drawing) this.onMove(e);
       if (this.guides) {
         this.guides = null;
         c.requestRenderAll();
