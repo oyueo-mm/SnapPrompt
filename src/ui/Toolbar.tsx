@@ -58,6 +58,8 @@ interface Props {
   toast: (t: Toast) => void;
 }
 
+const FEEDBACK_URL = 'https://github.com/oyueo-mm/SnapPrompt/issues/new/choose';
+
 export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen, togglePanel, toast, clipWatch, setClipWatch }: Props) {
   const [menu, setMenu] = useState(false);
   const [ocr, setOcr] = useState<IRect | null>(null);
@@ -326,6 +328,9 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
             <hr />
             <button role="menuitem" onClick={onHelp}>
               단축키 및 도움말 (?)
+            </button>
+            <button role="menuitem" onClick={() => window.open(FEEDBACK_URL, '_blank', 'noopener')}>
+              의견 보내기 (GitHub)
             </button>
           </div>
         )}

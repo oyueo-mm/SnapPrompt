@@ -745,3 +745,32 @@ test('AgentDock: nothing is sent unless the user presses the send button', async
   await pop.waitForTimeout(1500);
   expect(await page.evaluate(() => (window as any).__got.length)).toBe(0);
 });
+
+test('example start: two linked instructions, then the first real screenshot replaces it', async ({ page }) => {
+  await page.getByRole('button', { name: '예시로 해보기' }).click();
+  const items = page.getByTestId('instruction');
+  await expect(items).toHaveCount(2);
+  const pages = () => page.evaluate(() => (window as any).snapprompt.getState().pages.length);
+  expect(await pages()).toBe(1);
+  await dropImage(page);
+  await expect(items).toHaveCount(0);
+  expect(await pages()).toBe(1);
+  // the example is recoverable (undo the new image, then the clearing)
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('.empty')).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(items).toHaveCount(2);
+});
+
+test('narrow screen: canvas keeps the full width above the instruction panel', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stage = (await page.getByTestId('stage').boundingBox())!;
+  const panel = (await page.locator('.panel').boundingBox())!;
+  expect(stage.width).toBe(390);
+  expect(stage.height).toBeGreaterThan(200);
+  expect(panel.y).toBeGreaterThanOrEqual(stage.y + stage.height - 1);
+  await page.getByRole('button', { name: '예시로 해보기' }).click();
+  await expect(page.getByTestId('instruction')).toHaveCount(2);
+  // toolbars wrap instead of widening the page
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
