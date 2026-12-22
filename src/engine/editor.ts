@@ -183,7 +183,8 @@ export class Editor {
     c.on('after:render', ({ ctx }) => {
       // Fabric also fires after:render for the upper (interaction) canvas, which is not cleared by
       // renderAll — drawing overlays there left stale crop/guide/badge marks. Draw on the main canvas only.
-      if (ctx !== c.getContext()) return;
+      // An export renders to its own canvas (toCanvasElement), and the numbers must be on it.
+      if (ctx !== c.getContext() && !this.exporting) return;
       const img = this.currentImage;
       if (!img) return;
       drawBadges(ctx, c.getObjects(), {

@@ -136,6 +136,15 @@ test('copy all writes image and text to clipboard; autosave restores', async ({ 
   });
   expect(types['image/png']).toBe('blob');
   expect(types['text/plain']).toContain('1. 제목 글꼴 키우기');
+  // the number badge must be in the copied image: this pixel is inside the badge but outside the outline
+  const px = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    const bmp = await createImageBitmap(await item.getType('image/png'));
+    const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
+    c.drawImage(bmp, 0, 0);
+    return [...c.getImageData(94, 94, 1, 1).data];
+  });
+  expect(px[0] > 200 && px[1] < 120 && px[2] < 120, JSON.stringify(px)).toBe(true);
 
   await page.waitForTimeout(1200); // debounce → IndexedDB
   await page.reload();
