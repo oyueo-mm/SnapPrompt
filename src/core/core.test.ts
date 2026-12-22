@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultHeader, formatMeasurement, headerLine, MAX_HEADER, move, normalizeDpr, numberMap, prune, toHtml, toMarkdown, toMarkdownPages } from './instructions';
+import { defaultHeader, displayNumbers, formatMeasurement, headerLine, MAX_HEADER, move, normalizeDpr, numberMap, prune, toHtml, toMarkdown, toMarkdownPages } from './instructions';
 import { History } from './history';
 import { canvasFits, compositeLayout, stackSize, wrapText } from './layout';
 
@@ -216,5 +216,26 @@ describe('prompt header and CSS px conversion', () => {
     expect(normalizeDpr(2)).toBe(2);
     expect(normalizeDpr(1.333)).toBe(1.33);
     expect([normalizeDpr('2'), normalizeDpr(0), normalizeDpr(9), normalizeDpr(NaN)]).toEqual([1, 1, 1, 1]);
+  });
+});
+
+describe('checked-off instructions', () => {
+  const list = [
+    { id: 'a', objectId: 'o1', text: '하나' },
+    { id: 'b', objectId: 'o2', text: '둘', done: true },
+    { id: 'c', objectId: 'o3', text: '셋' },
+  ];
+  it('are skipped by numbering, so badges and the prompt stay in step', () => {
+    expect([...numberMap(list, 2)]).toEqual([
+      ['o1', 3],
+      ['o3', 4],
+    ]);
+    expect(displayNumbers(list)).toEqual([1, null, 2]);
+    const md = toMarkdownPages([list], { imageCount: 1, hasMeasurements: false });
+    expect(md).toContain('1. 하나\n2. 셋');
+    expect(md).not.toContain('둘');
+  });
+  it('leave nothing to copy when all are done', () => {
+    expect(toMarkdownPages([[{ id: 'x', text: '끝', done: true }]], { imageCount: 1, hasMeasurements: false })).toBe('');
   });
 });

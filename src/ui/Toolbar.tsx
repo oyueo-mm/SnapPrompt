@@ -50,6 +50,9 @@ interface Props {
   onOpen: (f: File) => void | Promise<unknown>;
   clipWatch: boolean;
   setClipWatch: (v: boolean) => void;
+  /** Puts the current work into the recent list, then starts empty. */
+  onNewWork: () => void;
+  onRecent: () => void;
   theme: string;
   setTheme: (t: 'system' | 'light' | 'dark') => void;
   onHelp: () => void;
@@ -60,7 +63,7 @@ interface Props {
 
 const FEEDBACK_URL = 'https://github.com/oyueo-mm/SnapPrompt/issues/new/choose';
 
-export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen, togglePanel, toast, clipWatch, setClipWatch }: Props) {
+export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen, togglePanel, toast, clipWatch, setClipWatch, onNewWork, onRecent }: Props) {
   const [menu, setMenu] = useState(false);
   const [ocr, setOcr] = useState<IRect | null>(null);
   const [headerEdit, setHeaderEdit] = useState(false);
@@ -301,14 +304,11 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
             <button role="menuitem" onClick={() => projInput.current?.click()}>
               프로젝트 파일 열기
             </button>
-            <button
-              role="menuitem"
-              onClick={() => {
-                ed.clearAll();
-                toast({ text: '비웠습니다', actions: [{ label: '실행 취소', run: () => void ed.undo() }] });
-              }}
-            >
+            <button role="menuitem" onClick={onNewWork} data-testid="menu-new">
               새 작업
+            </button>
+            <button role="menuitem" onClick={onRecent} data-testid="menu-recent">
+              최근 작업…
             </button>
             <button
               role="menuitemcheckbox"

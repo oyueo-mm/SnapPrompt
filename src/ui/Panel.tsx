@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { displayNumbers } from '../core/instructions';
 import type { Editor, EditorState } from '../engine/editor';
 import { Icon } from './icons';
 import { Templates } from './Templates';
@@ -13,6 +14,7 @@ interface Props {
 
 export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
   const list = state.instructions;
+  const nums = displayNumbers(list, state.numberOffset);
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -53,10 +55,12 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
       <ol className="ins-list">
         {list.map((ins, i) => {
           const active = !!ins.objectId && ins.objectId === state.focusSid;
+          const n = nums[i];
+          const label = n === null ? `완료한 지시 (${ins.text.trim().slice(0, 20) || '빈 항목'})` : `지시사항 ${n}`;
           return (
             <li
               key={ins.id}
-              className={`ins ${active ? 'active' : ''} ${dragOver === i ? 'over' : ''} ${ins.objectId ? '' : 'free'}`}
+              className={`ins ${active ? 'active' : ''} ${dragOver === i ? 'over' : ''} ${ins.objectId ? '' : 'free'} ${ins.done ? 'done' : ''}`}
               data-testid="instruction"
               onDragOver={(e) => {
                 if (dragFrom === null) return;
@@ -83,9 +87,9 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
                   setDragFrom(null);
                   setDragOver(null);
                 }}
-                onClick={() => ed.focus(ins.objectId ?? null)}
+                onClick={() => !ins.done && ed.focus(ins.objectId ?? null)}
               >
-                {i + 1 + state.numberOffset}
+                {n ?? <Icon name="check" size={12} />}
               </span>
               <textarea
                 ref={(el) => {
@@ -95,10 +99,10 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
                 rows={1}
                 value={ins.text}
                 placeholder={ins.objectId ? '수정할 내용' : '추가 지시 (이미지 표시 없음)'}
-                aria-label={`지시사항 ${i + 1 + state.numberOffset}`}
+                aria-label={label}
                 onFocus={() => {
                   setLastFocus(ins.id);
-                  ed.focus(ins.objectId ?? null);
+                  if (!ins.done) ed.focus(ins.objectId ?? null);
                 }}
                 onChange={(e) => ed.editInstruction(ins.id, e.target.value)}
                 onKeyDown={(e) => {
@@ -115,7 +119,16 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
                 }}
                 onBlur={() => ed.commit()}
               />
-              <button className="ib del" title="삭제 (연결된 표시도 삭제)" aria-label={`지시사항 ${i + 1 + state.numberOffset} 삭제`} onClick={() => ed.removeInstruction(ins.id)}>
+              <button
+                className="ib del chk"
+                title={ins.done ? '완료 취소 (다시 복사에 포함)' : '완료 표시 (번호·복사·이미지에서 빠짐)'}
+                aria-label={ins.done ? `${label} 완료 취소` : `${label} 완료`}
+                aria-pressed={!!ins.done}
+                onClick={() => ed.setDone(ins.id, !ins.done)}
+              >
+                <Icon name="check" size={14} />
+              </button>
+              <button className="ib del" title="삭제 (연결된 표시도 삭제)" aria-label={`${label} 삭제`} onClick={() => ed.removeInstruction(ins.id)}>
                 <Icon name="close" size={14} />
               </button>
             </li>

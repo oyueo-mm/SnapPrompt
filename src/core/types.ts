@@ -4,6 +4,8 @@ export interface Instruction {
   /** sid of the linked canvas object; undefined = text-only instruction */
   objectId?: string;
   text: string;
+  /** checked off: kept in the list, but left out of numbering, the prompt and exported images */
+  done?: boolean;
 }
 
 export type Tool =
