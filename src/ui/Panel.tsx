@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { displayNumbers } from '../core/instructions';
+import { displayNumbers, INTENTS } from '../core/instructions';
+import type { Intent } from '../core/types';
 import type { Editor, EditorState } from '../engine/editor';
 import { Icon } from './icons';
 import { Templates } from './Templates';
@@ -91,6 +92,20 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
               >
                 {n ?? <Icon name="check" size={12} />}
               </span>
+              <select
+                className={`intent ${ins.intent ?? 'none'}`}
+                value={ins.intent ?? ''}
+                title={ins.intent ? INTENTS.find((x) => x.id === ins.intent)?.hint : '종류 (지시문 앞에 [변경]·[버그]·[유지]·[질문]으로 붙음)'}
+                aria-label={`${label} 종류`}
+                onChange={(e) => ed.setIntent(ins.id, (e.target.value || undefined) as Intent | undefined)}
+              >
+                <option value="">·</option>
+                {INTENTS.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
               <textarea
                 ref={(el) => {
                   if (el) refs.current.set(ins.id, el);

@@ -1,4 +1,12 @@
-import type { Instruction, Measurement } from './types';
+import type { Instruction, Intent, Measurement } from './types';
+
+export const INTENTS: { id: Intent; label: string; hint: string }[] = [
+  { id: 'change', label: '변경', hint: '이렇게 바꿔 주세요' },
+  { id: 'bug', label: '버그', hint: '잘못 동작하거나 깨진 부분' },
+  { id: 'keep', label: '유지', hint: '이 부분은 바꾸지 마세요' },
+  { id: 'ask', label: '질문', hint: '바꾸지 말고 답만 해 주세요' },
+];
+export const intentLabel = (i?: Intent) => INTENTS.find((x) => x.id === i)?.label;
 
 export const uid = (): string =>
   (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 12);
@@ -61,7 +69,8 @@ export function positionText(b: MarkBox): string {
 
 /** One instruction as sent: its text (or a fallback) with the mark's position after the first line. */
 export function itemText(ins: Instruction, box?: MarkBox): string {
-  const text = ins.text.trim() || '(이미지의 표시 참고)';
+  const label = intentLabel(ins.intent);
+  const text = (label ? `[${label}] ` : '') + (ins.text.trim() || (ins.intent === 'keep' ? '이 부분은 그대로 두세요' : '(이미지의 표시 참고)'));
   if (!box) return text;
   const [first, ...rest] = text.split(/\r?\n/);
   return [`${first} ${positionText(box)}`, ...rest].join('\n');

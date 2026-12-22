@@ -6,7 +6,11 @@ export interface Instruction {
   text: string;
   /** checked off: kept in the list, but left out of numbering, the prompt and exported images */
   done?: boolean;
+  /** what kind of ask this is; shown as a [label] before the text in the prompt */
+  intent?: Intent;
 }
+
+export type Intent = 'change' | 'bug' | 'keep' | 'ask';
 
 export type Tool =
   | 'select'

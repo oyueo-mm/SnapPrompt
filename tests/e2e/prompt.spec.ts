@@ -61,3 +61,16 @@ test('Claude Code target copies the image first and says which key pastes it', a
   await page.getByTestId('copy-all').click();
   await expect(page.locator('.toast')).toContainText(/1\/2 이미지 복사됨.*Claude Code에서 이미지는 (Ctrl|Alt)\+V/);
 });
+
+test('instruction kind goes before its text in the copy, and survives undo/redo', async ({ page }) => {
+  await dropPng(page);
+  await page.keyboard.press('r');
+  await drag(page, [200, 200], [300, 300]);
+  await page.keyboard.type('저장 버튼이 안 눌림');
+  await page.keyboard.press('Escape');
+  await page.getByRole('combobox', { name: '지시사항 1 종류' }).selectOption('bug');
+  const text = await copyText(page);
+  expect(text).toMatch(/1\. \[버그\] 저장 버튼이 안 눌림/);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByRole('combobox', { name: '지시사항 1 종류' })).toHaveValue('');
+});

@@ -8,6 +8,8 @@
 
 **복사 결과 개선 (12-23, 경쟁 서비스 조사 반영):** 지시마다 위치 %(`PageSnap.marks`, `livePage()`에서 sceneBounds로 계산, 예전 저장본의 비현재 페이지는 한 번 열어야 생김), 끝 안내 문장(표시는 덧붙인 것·가린 영역 수·표시 안 한 곳 유지; `guideLines`), 둘 다 메뉴 > 지시문 설정에서 끔(prefs `promptExtras`). 합성 이미지 글자 크기는 긴 변 기준(1568px로 줄여도 약 16px, `layout.ts`). 대상 Claude Code(연속 복사, 토스트에 Alt+V/Ctrl+V 안내, AgentDock으로는 'other'). 조사 문서: https://claude.ai/artifact/M82xVudiBBB2Zavyvkea2s
 
+**민감 정보·지시 종류 (12-23):** 메뉴 > 민감 정보 찾아 가리기(`src/core/sensitive.ts` 규칙, `recognizeLines` 단어 좌표, 작은 이미지는 2배로 읽음, 확인 후 `Editor.addRedactions` 한 번에 실행 취소). 지시 종류 `Instruction.intent`(변경·버그·유지·질문 → 지시문 앞 [라벨]).
+
 **데스크톱 (12-22):** 창만 여는 전역 단축키 `open`(기본 Ctrl+Shift+1, `settings.rs` `keys()`), 트레이 메뉴 첫 줄. 로컬 `cargo test`는 apt로 GTK/WebKit/pipewire 개발 패키지 설치 후 가능.
 
 **홍보 준비 (12-23):** 첫 화면 "예시로 해보기"(`src/ui/sample.ts`, 첫 실제 이미지가 예시를 대체), 공유 미리보기(`public/og.png`, `index.html` 메타), 메뉴 > 의견 보내기(`.github/ISSUE_TEMPLATE/feedback.yml`), 640px 이하 세로 배치.
@@ -20,6 +22,6 @@
 
 **데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(`docs/WINDOWS-DISTRIBUTION.md`). v0.1.0 스토어 공개(2026-12-22, https://apps.microsoft.com/detail/9PNMVMKM6XL7). 업데이트 자동화 구축 완료(store-api.ps1·store-status.yml·승인 환경 store-production), 남은 것은 사용자 Entra 테넌트·앱 키·Secrets 입력(그 전 업데이트는 Partner Center 수동/브라우저 업로드).
 
-**다음 작업:** 조사 후보 6~8(글자 인식으로 이메일·전화·키 가리기 제안, 지시별 의도 표시, Windows 앱 파일로 복사), 드래그 중 간격 균등 가이드, 정렬 비교 측정, Fabric 지연 로딩. Dependabot Actions 메이저 갱신 5건은 상위 릴리스 확인 후 처리(이 세션 GitHub 범위 밖이라 미확인). AgentDock 저장소의 하네스 자동 실행은 2026-12-22 사용자 승인으로 재개(그쪽 `docs/harness/operations.md`). SnapPrompt의 무클릭 전송 금지는 그대로이며 `compat:agentdock`·E2E 가짜 창으로 유지.
+**다음 작업:** Windows 앱 파일로 복사(조사 8번), 드래그 중 간격 균등 가이드, 정렬 비교 측정, Fabric 지연 로딩. Dependabot Actions 메이저 갱신 5건은 상위 릴리스 확인 후 처리(이 세션 GitHub 범위 밖이라 미확인). AgentDock 저장소의 하네스 자동 실행은 2026-12-22 사용자 승인으로 재개(그쪽 `docs/harness/operations.md`). SnapPrompt의 무클릭 전송 금지는 그대로이며 `compat:agentdock`·E2E 가짜 창으로 유지.
 
 **주의:** Fabric v7 기본 origin=center (shapes.ts에서 left/top으로 고정). StrictMode 사용 안 함(Fabric 이중 초기화). 모자이크/흐림은 모듈 전역 소스 이미지 사용 → 오프스크린 렌더 시 교체.
