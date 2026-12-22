@@ -22,26 +22,54 @@ pub struct Settings {
     pub area: String,
     /// accelerator for full-screen capture; "" = none
     pub full: String,
+    /// accelerator that just brings up the editor window (no capture); "" = none
+    pub open: String,
     pub monitor: MonitorMode,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { area: "Ctrl+Shift+Digit2".into(), full: "Ctrl+Shift+Digit3".into(), monitor: MonitorMode::Cursor }
+        Settings {
+            area: "Ctrl+Shift+Digit2".into(),
+            full: "Ctrl+Shift+Digit3".into(),
+            open: "Ctrl+Shift+Digit1".into(),
+            monitor: MonitorMode::Cursor,
+        }
     }
 }
+
+pub const OPEN: &str = "SnapPrompt 열기";
+pub const AREA: &str = "영역 캡처";
+pub const FULL: &str = "전체 화면 캡처";
 
 const MODS: [&str; 4] = ["Ctrl", "Alt", "Shift", "Super"];
 
 impl Settings {
+    /// (menu name, accelerator) for every global shortcut, in tray-menu order.
+    pub fn keys(&self) -> [(&'static str, &str); 3] {
+        [(OPEN, self.open.as_str()), (AREA, self.area.as_str()), (FULL, self.full.as_str())]
+    }
+
+    /// Clear the accelerator of the named shortcut (after it failed to register).
+    pub fn clear(&mut self, name: &str) {
+        match name {
+            OPEN => self.open.clear(),
+            AREA => self.area.clear(),
+            _ => self.full.clear(),
+        }
+    }
+
     pub fn validate(&self) -> Result<(), String> {
-        for a in [&self.area, &self.full] {
+        let keys = self.keys();
+        for (_, a) in keys {
             if !a.is_empty() && !(valid_accel(a) && tauri_plugin_global_shortcut::Shortcut::from_str(a).is_ok()) {
                 return Err(format!("사용할 수 없는 단축키입니다: {}", label(a)));
             }
         }
-        if !self.area.is_empty() && self.area == self.full {
-            return Err("영역 캡처와 전체 화면 캡처 단축키가 같습니다".into());
+        for (i, (n1, a)) in keys.iter().enumerate() {
+            if let Some((n2, _)) = keys[i + 1..].iter().find(|(_, b)| !a.is_empty() && a == b) {
+                return Err(format!("{n1}와(과) {n2} 단축키가 같습니다"));
+            }
         }
         Ok(())
     }
@@ -150,6 +178,15 @@ mod tests {
         let d = Settings::default();
         assert!(d.validate().is_ok());
         assert!(Settings { full: d.area.clone(), ..d.clone() }.validate().is_err());
+        assert_eq!(Settings { open: d.full.clone(), ..d.clone() }.validate().unwrap_err(), "SnapPrompt 열기와(과) 전체 화면 캡처 단축키가 같습니다");
+        assert!(Settings { open: String::new(), area: String::new(), ..d.clone() }.validate().is_ok());
+        let mut c = d.clone();
+        c.clear(OPEN);
+        assert_eq!(c.open, "");
+        assert_eq!(c.area, d.area);
+        // a settings file from before the open shortcut existed gets the default one
+        let old: Settings = serde_json::from_str(r#"{"area":"Alt+KeyS","full":"","monitor":"cursor"}"#).unwrap();
+        assert_eq!(old.open, "Ctrl+Shift+Digit1");
         assert!(Settings { full: String::new(), ..d.clone() }.validate().is_ok());
         assert!(Settings { area: "Ctrl+Bogus".into(), ..d.clone() }.validate().is_err());
         assert!(!valid_accel("F013"));

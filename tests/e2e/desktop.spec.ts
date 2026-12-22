@@ -10,7 +10,7 @@ async function fakeTauri(page: Page, opts: { png?: [number, number]; refuse?: st
       const w = window as any;
       const listeners: Record<string, ((e: { payload: unknown }) => void)[]> = {};
       w.__calls = [];
-      w.__settings = { area: 'Ctrl+Shift+Digit2', full: 'Ctrl+Shift+Digit3', monitor: 'cursor' };
+      w.__settings = { area: 'Ctrl+Shift+Digit2', full: 'Ctrl+Shift+Digit3', open: 'Ctrl+Shift+Digit1', monitor: 'cursor' };
       const makePng = async () => {
         const c = document.createElement('canvas');
         [c.width, c.height] = png;
@@ -94,10 +94,18 @@ test('desktop: capture menu and shortcut settings (record, reject, save, refusal
   await expect(page.getByTestId('key-full')).toHaveValue('없음');
   await area.click();
   await page.keyboard.press('Control+Alt+KeyS');
+  // window-only shortcut: defaults to Ctrl+Shift+1, can't reuse a capture key
+  const openKey = page.getByTestId('key-open');
+  await expect(openKey).toHaveValue('Ctrl+Shift+1');
+  await openKey.click();
+  await page.keyboard.press('Control+Alt+KeyS');
+  await expect(page.getByTestId('capture-settings-save')).toBeDisabled();
+  await openKey.click();
+  await page.keyboard.press('Control+Alt+KeyO');
   await page.getByTestId('mon-all').check();
   await page.getByTestId('capture-settings-save').click();
-  await expect(page.locator('.toast')).toContainText('영역 Ctrl+Alt+S · 전체 없음');
-  expect(await calls(page)).toContainEqual(['set_settings', { next: { area: 'Ctrl+Alt+KeyS', full: '', monitor: 'all' } }]);
+  await expect(page.locator('.toast')).toContainText('열기 Ctrl+Alt+O · 영역 Ctrl+Alt+S · 전체 없음');
+  expect(await calls(page)).toContainEqual(['set_settings', { next: { area: 'Ctrl+Alt+KeyS', full: '', open: 'Ctrl+Alt+KeyO', monitor: 'all' } }]);
   await page.getByTestId('capture-menu').click();
   await expect(page.getByRole('menuitem', { name: /영역 캡처/ })).toContainText('Ctrl+Alt+S');
 });
