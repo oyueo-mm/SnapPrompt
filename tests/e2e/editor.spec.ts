@@ -539,6 +539,7 @@ test('crop keeps original pixels, shifts annotations, drops outside ones, undoab
   await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
   await expect(page.getByTestId('instruction')).toHaveCount(2);
   await page.keyboard.press('c');
+  await page.waitForTimeout(100); // the toolbar row changes height; let the canvas settle before computing coordinates
   await drag(page, [250, 250], [700, 600]);
   await expect(page.getByTestId('crop-apply')).toBeEnabled();
   const orig = await page.evaluate(() => {
