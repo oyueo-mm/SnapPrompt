@@ -10,7 +10,7 @@
 
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 
-**데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(`docs/WINDOWS-DISTRIBUTION.md`). 제출 1 초안 입력 완료(패키지·목록·옵션). 남은 것: 사용자 IARC 동의·인증 제출·지금 게시 → 이후 자동화 구축 완료(store-api.ps1·store-status.yml·승인 환경 store-production), 남은 것은 사용자 Entra 테넌트·앱 키·Secrets 입력.
+**데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(`docs/WINDOWS-DISTRIBUTION.md`). v0.1.0 스토어 공개(2026-12-22, https://apps.microsoft.com/detail/9PNMVMKM6XL7). 업데이트 자동화 구축 완료(store-api.ps1·store-status.yml·승인 환경 store-production), 남은 것은 사용자 Entra 테넌트·앱 키·Secrets 입력(그 전 업데이트는 Partner Center 수동/브라우저 업로드).
 
 **다음 작업:** 드래그 중 간격 균등 가이드, 측정 간격·정렬 비교,  흐름 연결(완료 확인→전후 비교). Dependabot Actions 메이저 갱신 5건은 상위 릴리스 확인 후 처리(이 세션 GitHub 범위 밖이라 미확인). AgentDock 저장소의 하네스 자동 실행은 2026-12-22 사용자 승인으로 재개(그쪽 `docs/harness/operations.md`). SnapPrompt의 무클릭 전송 금지는 그대로이며 `compat:agentdock`·E2E 가짜 창으로 유지.
 
