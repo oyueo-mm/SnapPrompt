@@ -10,6 +10,8 @@
 
 **홍보 준비 (12-23):** 첫 화면 "예시로 해보기"(`src/ui/sample.ts`, 첫 실제 이미지가 예시를 대체), 공유 미리보기(`public/og.png`, `index.html` 메타), 메뉴 > 의견 보내기(`.github/ISSUE_TEMPLATE/feedback.yml`), 640px 이하 세로 배치.
 
+**소개 자료 (12-23):** 아이콘은 `scripts/icons.mjs`, 스토어 스크린샷·README GIF는 `desktop/store/screenshots.mjs`로 다시 만든다(화면이 바뀌면 재실행). 스토어 문구 `desktop/store/listing.md`는 0.1.1 다음 업데이트용.
+
 **이전:** 데스크톱 영역 캡처 오버레이(`overlay.html`, `src/overlay/`), 단축키 변경·모니터 설정(`desktop/src-tauri/src/settings.rs`, `src/ui/CaptureMenu.tsx`), AgentDock ACK(0.8.0) 호환, OCR(`src/ocr/`, `src/ui/Ocr.tsx`, 데이터는 `scripts/copy-ocr.mjs`). 설치·서명(MSIX)은 별도 스레드 담당.
 
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).

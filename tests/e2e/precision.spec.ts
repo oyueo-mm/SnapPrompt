@@ -290,6 +290,8 @@ test('image stays put on screen when a selection wraps the toolbar to a second r
 
 test('adding the next capture offers a before/after comparison with the previous one', async ({ page }) => {
   await dropPng(page, 1200, 800, '#336699');
+  await page.waitForTimeout(200);
+  await expect(page.locator('.toast')).toHaveCount(0); // nothing to compare with yet
   await page.keyboard.press('r');
   await drag(page, [200, 200], [400, 300]);
   await page.keyboard.type('버튼 정렬');

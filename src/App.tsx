@@ -215,7 +215,7 @@ export default function App() {
         return false;
       }
       const n = ed.getState().pages.length;
-      if (hadImage || n > before) {
+      if (n > 1 && (hadImage || n > before)) {
         showToast({
           text: `이미지 ${ed.getState().pageIndex + 1} 추가됨 (번호 이어짐)`,
           actions: [

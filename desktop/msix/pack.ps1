@@ -27,7 +27,6 @@ $layout = Join-Path $OutDir 'layout'
 Remove-Item $layout -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path "$layout\Assets" | Out-Null
 $exeName = Split-Path $Exe -Leaf
-Copy-Item $Exe "$layout\$exeName"
 Copy-Item "$PSScriptRoot\Assets\*.png" "$layout\Assets\"
 (Get-Content "$PSScriptRoot\AppxManifest.xml" -Raw -Encoding UTF8).
   Replace('__DISPLAY_NAME__', [Security.SecurityElement]::Escape($store.displayName)).
@@ -36,6 +35,16 @@ Copy-Item "$PSScriptRoot\Assets\*.png" "$layout\Assets\"
   Replace('__PUBLISHER_DISPLAY_NAME__', [Security.SecurityElement]::Escape($store.publisherDisplayName)).
   Replace('__VERSION__', $version).
   Replace('__EXECUTABLE__', $exeName) | Set-Content "$layout\AppxManifest.xml" -Encoding UTF8
+
+# Index the icon variants (scale-*, targetsize-*, unplated) so Windows picks the right one. Runs before
+# the exe is copied so that only the icons are indexed.
+$makepri = Find-SdkTool 'makepri.exe'
+& $makepri new /o /pr $layout /cf "$PSScriptRoot\priconfig.xml" /mn "$layout\AppxManifest.xml" /of "$layout\resources.pri" | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "makepri failed ($LASTEXITCODE)" }
+$dump = Join-Path $OutDir 'resources.pri.xml'
+& $makepri dump /o /if "$layout\resources.pri" /of $dump | Out-Null
+if (-not (Select-String -Path $dump -Pattern 'targetsize-32_altform-unplated' -Quiet)) { throw 'resources.pri has no unplated taskbar icons' }
+Copy-Item $Exe "$layout\$exeName"
 
 $msix = Join-Path $OutDir "SnapPromptStudio_${version}_x64.msix"
 & (Find-SdkTool 'makeappx.exe') pack /o /h SHA256 /d $layout /p $msix
