@@ -188,3 +188,13 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .hdr-btns { display: flex; justify-content: flex-end; }
 .primary-t { border-color: var(--accent); }
 select.dpr { height: 24px; width: 72px; margin: 0 2px; font-size: 12px; border: 1px solid var(--line); background: var(--input); color: var(--fg); border-radius: 3px; }
+
+/* narrow screens: instructions below the canvas instead of squeezing it */
+@media (max-width: 640px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .main { flex-direction: column; }
+  .panel { width: auto !important; height: 40%; border-left: 0; border-top: 1px solid var(--line); }
+  .resizer { display: none; }
+  .pagestrip { width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow: auto; }
+  .pagestrip ol { flex-direction: row; }
+}

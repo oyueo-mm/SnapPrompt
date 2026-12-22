@@ -16,6 +16,7 @@ import { onLaunchFiles } from './pwa/launch';
 import { watchClipboardOnFocus } from './pwa/clipboardWatch';
 import { isDesktop, onDesktopCapture } from './pwa/desktop';
 import { EmptyCapture } from './ui/CaptureMenu';
+import { loadSample } from './ui/sample';
 import { Toolbar } from './ui/Toolbar';
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -168,9 +169,20 @@ export default function App() {
   useEffect(() => prefs.set('clipWatch', clipWatch), [clipWatch]);
 
   /** Adds a screenshot as a page; the first one fills the empty page. Returns true when a new page was added next to existing work. */
+  const sampleId = useRef<string | null>(null);
+  const startSample = () => {
+    if (!ed) return;
+    loadSample(ed)
+      .then((id) => (sampleId.current = id))
+      .catch((err) => showToast({ text: String((err as Error).message), kind: 'error' }));
+  };
+
   const loadFile = useCallback(
     async (f: Blob) => {
       if (!ed || !f.type.startsWith('image/')) return false;
+      // the first real screenshot takes the place of the example instead of becoming image 2
+      const { pages } = ed.getState();
+      if (sampleId.current && pages.length === 1 && ed.currentImage?.id === sampleId.current) ed.clearAll();
       const before = ed.getState().pages.length;
       const hadImage = !!ed.getState().image;
       try {
@@ -444,6 +456,11 @@ export default function App() {
                 또는 이미지를 끌어다 놓거나{' '}
                 <button className="link" onClick={() => document.getElementById('file-input')?.click()}>
                   파일 열기
+                </button>
+              </div>
+              <div className="muted">
+                <button className="link" onClick={startSample}>
+                  예시로 해보기
                 </button>
               </div>
             </div>
