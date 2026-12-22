@@ -1,6 +1,6 @@
 import type { CopyMode } from './types';
 
-export type Target = 'claude' | 'chatgpt' | 'codex' | 'other';
+export type Target = 'claude' | 'claudecode' | 'chatgpt' | 'codex' | 'other';
 
 /**
  * Default copy mode per paste target. Only "verified" defaults come from a real paste test
@@ -8,6 +8,8 @@ export type Target = 'claude' | 'chatgpt' | 'codex' | 'other';
  */
 export const TARGETS: { id: Target; label: string; mode: CopyMode; verified: boolean }[] = [
   { id: 'claude', label: 'Claude', mode: 'both', verified: true },
+  // terminal: an image and text can't be pasted together, so one at a time (image paste: Ctrl+V, Alt+V on Windows)
+  { id: 'claudecode', label: 'Claude Code', mode: 'sequence', verified: false },
   { id: 'chatgpt', label: 'ChatGPT', mode: 'composite', verified: true },
   { id: 'codex', label: 'Codex', mode: 'composite', verified: false },
   { id: 'other', label: '기타', mode: 'sequence', verified: false },
@@ -47,6 +49,12 @@ export function fromLink(saved: CopyPrefs, params: URLSearchParams): CopyPrefs {
   const m = params.get('mode');
   if (m && (MODES as string[]).includes(m)) p = setMode(p, m as CopyMode);
   return p;
+}
+
+/** Extra line for the copy toast where the target pastes images in a non-obvious way. */
+export function pasteHint(t: Target, isWindows: boolean): string | undefined {
+  if (t === 'claudecode') return `Claude Code에서 이미지는 ${isWindows ? 'Alt+V' : 'Ctrl+V'}로 붙여넣습니다`;
+  return undefined;
 }
 
 /** Storage key for copy prefs; a valid ?project= keeps choices per project. */

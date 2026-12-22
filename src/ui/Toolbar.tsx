@@ -293,7 +293,7 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onHelp, panelOpen,
               이미지 교체 (표시 유지)
             </button>
             <button role="menuitem" onClick={() => setHeaderEdit(true)} data-testid="menu-header">
-              지시문 머리말…
+              지시문 설정 (머리말·위치·안내)…
             </button>
             <button role="menuitem" disabled={!state.image} onClick={() => setOcr(wholeImage())} data-testid="menu-ocr">
               텍스트 인식 (이미지 전체)

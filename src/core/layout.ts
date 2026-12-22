@@ -39,10 +39,19 @@ export interface CompositeLayout {
   panelY: number;
 }
 
+/**
+ * AI chats shrink large images before reading them; Claude's documented long-edge limit is 1568 px.
+ * Text below the screenshot is sized so it stays about this many px tall after that shrink.
+ */
+export const MODEL_LONG_EDGE = 1568;
+export const MIN_READ_PX = 16;
+
 /** Instructions go below the untouched original-size image; panel gets a readable minimum width. */
 export function compositeLayout(imgW: number, imgH: number, panelTextHeight: (width: number, font: number) => number): CompositeLayout {
   const width = Math.max(imgW, 560);
-  const fontSize = Math.round(Math.min(32, Math.max(16, width / 60)));
+  // tall or stacked images shrink by their long side, so width alone would leave the text unreadably small
+  const longSide = Math.max(width, imgH);
+  const fontSize = Math.round(Math.min(96, Math.max(16, width / 60, (longSide * MIN_READ_PX) / MODEL_LONG_EDGE)));
   const padding = Math.round(fontSize * 1.2);
   const textH = panelTextHeight(width - padding * 2, fontSize);
   return { width, height: imgH + textH + padding * 2, fontSize, padding, imageY: 0, panelY: imgH };

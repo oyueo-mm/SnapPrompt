@@ -18,9 +18,9 @@ import { History } from '../core/history';
 import { lines, snapBox } from '../core/snap';
 import { dragRect, intersects, type IRect } from '../core/crop';
 import { align, type AlignOp, type Box, canAlign, gapBetween } from '../core/align';
-import { formatMeasurement, move, numberMap, pending, prune, uid } from '../core/instructions';
+import { formatMeasurement, type MarkBox, move, numberMap, pending, prune, uid } from '../core/instructions';
 import type { Instruction, Style, Tool } from '../core/types';
-import { badgeHit, drawBadges, flatten } from './badges';
+import { badgeHit, drawBadges, flatten, sceneBounds } from './badges';
 import { Obscure, type Role, Segment, setObscureSource } from './shapes';
 
 export interface ImageRec {
@@ -38,6 +38,8 @@ export interface PageSnap {
   imageId: string | null;
   objects: string;
   instructions: Instruction[];
+  /** mark bounds by sid as fractions of the image (derived from objects; absent in old saves until the page is shown) */
+  marks?: Record<string, MarkBox>;
 }
 
 interface Snapshot {
@@ -637,7 +639,21 @@ export class Editor {
       imageId: this.imageId,
       objects: JSON.stringify(this.canvas.getObjects().map((o) => o.toObject())),
       instructions: this.state.instructions,
+      marks: this.markBoxes(),
     };
+  }
+
+  private markBoxes(): Record<string, MarkBox> | undefined {
+    const img = this.currentImage;
+    if (!img) return undefined;
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    const out: Record<string, MarkBox> = {};
+    for (const o of this.canvas.getObjects()) {
+      if (!o.sid) continue;
+      const b = sceneBounds(o);
+      out[o.sid] = [r(b.left / img.width), r(b.top / img.height), r(b.right / img.width), r(b.bottom / img.height)];
+    }
+    return out;
   }
 
   /** Write the live canvas back into the page list (keeps object identity when unchanged). */
