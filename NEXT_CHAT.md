@@ -12,6 +12,8 @@
 
 **파일로 복사 (12-23, Windows 앱):** 하단 파일 아이콘 → `copy_png_file`(원시 바이트, PNG 서명 확인) → `%TEMP%\SnapPrompt\snapprompt-<ms>.png`(하루 지난 것 삭제) → 클립보드에 파일+경로 텍스트(`desktop/src-tauri/src/filecopy.rs`). 실기기 붙여넣기 미검증.
 
+**AI 읽기 시험 반영 (12-23, `/mnt/project-files/research/prompt-reading-test/`):** 번호 배지는 상자 모서리 바깥(`outsideCorner`, 자리 없으면 다른 모서리→안쪽), 반지름은 짧은 변도 반영. 합성 이미지 위치는 "위 스크린샷 기준" 안내, 여러 장이면 "이미지 N 위치". 3:1보다 긴 합성 복사는 연속 복사 권유 토스트.
+
 **데스크톱 (12-22):** 창만 여는 전역 단축키 `open`(기본 Ctrl+Shift+1, `settings.rs` `keys()`), 트레이 메뉴 첫 줄. 로컬 `cargo test`는 apt로 GTK/WebKit/pipewire 개발 패키지 설치 후 가능.
 
 **홍보 준비 (12-23):** 첫 화면 "예시로 해보기"(`src/ui/sample.ts`, 첫 실제 이미지가 예시를 대체), 공유 미리보기(`public/og.png`, `index.html` 메타), 메뉴 > 의견 보내기(`.github/ISSUE_TEMPLATE/feedback.yml`), 640px 이하 세로 배치.

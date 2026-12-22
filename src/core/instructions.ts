@@ -62,19 +62,22 @@ export type MarkBox = [number, number, number, number];
 const pct = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 100);
 
 /** Where a mark sits, so the model can match it without reading the badge: "(위치: 가로 12~30%, 세로 40~55%)". */
-export function positionText(b: MarkBox): string {
+export function positionText(b: MarkBox, imageNo?: number): string {
   const span = (a: number, z: number) => (pct(a) === pct(z) ? `${pct(a)}%` : `${pct(a)}~${pct(z)}%`);
-  return `(위치: 가로 ${span(b[0], b[2])}, 세로 ${span(b[1], b[3])})`;
+  return `(${imageNo ? `이미지 ${imageNo} ` : ''}위치: 가로 ${span(b[0], b[2])}, 세로 ${span(b[1], b[3])})`;
 }
 
 /** One instruction as sent: its text (or a fallback) with the mark's position after the first line. */
-export function itemText(ins: Instruction, box?: MarkBox): string {
+export function itemText(ins: Instruction, box?: MarkBox, imageNo?: number): string {
   const label = intentLabel(ins.intent);
   const text = (label ? `[${label}] ` : '') + (ins.text.trim() || (ins.intent === 'keep' ? '이 부분은 그대로 두세요' : '(이미지의 표시 참고)'));
   if (!box) return text;
   const [first, ...rest] = text.split(/\r?\n/);
-  return [`${first} ${positionText(box)}`, ...rest].join('\n');
+  return [`${first} ${positionText(box, imageNo)}`, ...rest].join('\n');
 }
+
+/** For the composite image, where the list sits under the screenshots: says what the % refer to. */
+export const COMPOSITE_POSITION_NOTE = '※ 위치(%)는 위 스크린샷 기준이며, 이 글 영역은 포함하지 않습니다.';
 
 /** Closing notes that keep the model from treating our marks as part of the UI or changing unmarked parts. */
 export function guideLines(imageCount: number, redactions: number): string[] {
