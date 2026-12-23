@@ -2,6 +2,7 @@
  * On-device OCR (tesseract.js, Korean + English). The engine and language data are this site's own
  * files under ./ocr/ (scripts/copy-ocr.mjs): no CDN, no upload. Loaded only when first used.
  */
+import { tr } from '../core/lang';
 import type { Worker } from "tesseract.js";
 import type { OcrWord } from "../core/sensitive";
 
@@ -11,11 +12,11 @@ export type OcrProgress = (stage: string, ratio: number) => void;
 let progress: OcrProgress = () => {};
 
 const STAGES: Record<string, string> = {
-  "loading tesseract core": "엔진 불러오는 중",
-  "initializing tesseract": "엔진 준비 중",
-  "loading language traineddata": "한국어·영어 데이터 불러오는 중",
-  "initializing api": "준비 중",
-  "recognizing text": "인식 중",
+  "loading tesseract core": tr('엔진 불러오는 중', 'Loading the engine'),
+  "initializing tesseract": tr('엔진 준비 중', 'Preparing the engine'),
+  "loading language traineddata": tr('한국어·영어 데이터 불러오는 중', 'Loading Korean and English data'),
+  "initializing api": tr('준비 중', 'Preparing'),
+  "recognizing text": tr('인식 중', 'Reading'),
 };
 
 function getWorker(): Promise<Worker> {

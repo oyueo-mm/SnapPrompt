@@ -1,3 +1,4 @@
+import { tr } from './lang';
 import type { CopyMode } from './types';
 
 export type Target = 'claude' | 'claudecode' | 'chatgpt' | 'codex' | 'other';
@@ -12,7 +13,7 @@ export const TARGETS: { id: Target; label: string; mode: CopyMode; verified: boo
   { id: 'claudecode', label: 'Claude Code', mode: 'sequence', verified: false },
   { id: 'chatgpt', label: 'ChatGPT', mode: 'composite', verified: true },
   { id: 'codex', label: 'Codex', mode: 'composite', verified: false },
-  { id: 'other', label: '기타', mode: 'sequence', verified: false },
+  { id: 'other', label: tr('기타', 'Other'), mode: 'sequence', verified: false },
 ];
 
 export interface CopyPrefs {
@@ -53,7 +54,7 @@ export function fromLink(saved: CopyPrefs, params: URLSearchParams): CopyPrefs {
 
 /** Extra line for the copy toast where the target pastes images in a non-obvious way. */
 export function pasteHint(t: Target, isWindows: boolean): string | undefined {
-  if (t === 'claudecode') return `Claude Code에서 이미지는 ${isWindows ? 'Alt+V' : 'Ctrl+V'}로 붙여넣습니다`;
+  if (t === 'claudecode') return tr(`Claude Code에서 이미지는 ${isWindows ? 'Alt+V' : 'Ctrl+V'}로 붙여넣습니다`, `Paste images into Claude Code with ${isWindows ? 'Alt+V' : 'Ctrl+V'}`);
   return undefined;
 }
 

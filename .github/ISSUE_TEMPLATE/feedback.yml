@@ -1,22 +1,22 @@
 name: 의견·버그 / Feedback
-description: 불편한 점, 버그, 있으면 좋을 기능을 알려 주세요
+description: 불편한 점, 버그, 있으면 좋을 기능을 알려 주세요 / Problems, bugs and ideas
 body:
   - type: markdown
     attributes:
-      value: 이 글은 누구나 볼 수 있습니다. 개인정보나 회사 화면이 담긴 스크린샷은 올리지 마세요.
+      value: 이 글은 누구나 볼 수 있습니다. 개인정보나 회사 화면이 담긴 스크린샷은 올리지 마세요. / Anyone can see this post, so do not upload personal information or private screenshots.
   - type: textarea
     id: what
     attributes:
-      label: 무엇을 하려고 했고, 어떻게 됐나요?
+      label: 무엇을 하려고 했고, 어떻게 됐나요? / What were you trying to do, and what happened?
     validations:
       required: true
   - type: input
     id: env
     attributes:
-      label: 사용 환경
+      label: 사용 환경 / Environment
       placeholder: 예) Windows 11, Chrome, 웹 / Windows 앱
   - type: input
     id: target
     attributes:
-      label: 붙여넣은 AI 서비스 (해당하면)
+      label: 붙여넣은 AI 서비스 (해당하면) / AI service you pasted into (if any)
       placeholder: 예) Claude, ChatGPT

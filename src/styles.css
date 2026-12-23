@@ -64,6 +64,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .menu-wrap { position: relative; }
 .menu {
   position: absolute; right: 0; top: 34px; z-index: 20; min-width: 190px; padding: 4px 0;
+  white-space: nowrap; max-height: calc(100vh - 46px); overflow-y: auto;
   background: var(--bar); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.18);
 }
 .menu button { display: block; width: 100%; text-align: left; padding: 6px 12px; border: 0; background: none; }
@@ -102,7 +103,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .ins textarea:focus { border-color: var(--accent); background: var(--input); outline: none; }
 .ins .del { width: 24px; height: 24px; margin-top: 2px; opacity: 0; }
 .ins:hover .del, .ins.active .del, .ins .del:focus-visible { opacity: .7; }
-.ins .intent { flex: none; margin-top: 3px; height: 22px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--muted); font-size: 11px; appearance: none; cursor: pointer; text-align: center; min-width: 22px; }
+.ins .intent { flex: none; margin-top: 3px; height: 22px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--muted); font-size: 11px; appearance: none; cursor: pointer; text-align: center; min-width: 22px; field-sizing: content; }
 .ins .intent:hover, .ins .intent:focus { border-color: var(--line); }
 .ins .intent.bug { color: var(--danger); font-weight: 600; }
 .ins .intent.keep { color: #2f9e44; font-weight: 600; }

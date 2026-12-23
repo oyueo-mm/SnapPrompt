@@ -2,6 +2,7 @@
 //! small pure helpers the capture code uses (unit-tested below).
 use std::str::FromStr;
 
+use crate::lang::tr;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
@@ -38,14 +39,23 @@ impl Default for Settings {
     }
 }
 
-pub const OPEN: &str = "SnapPrompt 열기";
-pub const AREA: &str = "영역 캡처";
-pub const FULL: &str = "전체 화면 캡처";
+/// Names of the shortcuts inside the code; `display` gives the text for the user.
+pub const OPEN: &str = "open";
+pub const AREA: &str = "area";
+pub const FULL: &str = "full";
+
+pub fn display(name: &str) -> &'static str {
+    match name {
+        OPEN => tr("SnapPrompt 열기", "Open SnapPrompt"),
+        AREA => tr("영역 캡처", "Capture area"),
+        _ => tr("전체 화면 캡처", "Capture full screen"),
+    }
+}
 
 const MODS: [&str; 4] = ["Ctrl", "Alt", "Shift", "Super"];
 
 impl Settings {
-    /// (menu name, accelerator) for every global shortcut, in tray-menu order.
+    /// (name, accelerator) for every global shortcut, in tray-menu order.
     pub fn keys(&self) -> [(&'static str, &str); 3] {
         [(OPEN, self.open.as_str()), (AREA, self.area.as_str()), (FULL, self.full.as_str())]
     }
@@ -63,12 +73,17 @@ impl Settings {
         let keys = self.keys();
         for (_, a) in keys {
             if !a.is_empty() && !(valid_accel(a) && tauri_plugin_global_shortcut::Shortcut::from_str(a).is_ok()) {
-                return Err(format!("사용할 수 없는 단축키입니다: {}", label(a)));
+                return Err(format!("{}: {}", tr("사용할 수 없는 단축키입니다", "This shortcut cannot be used"), label(a)));
             }
         }
         for (i, (n1, a)) in keys.iter().enumerate() {
             if let Some((n2, _)) = keys[i + 1..].iter().find(|(_, b)| !a.is_empty() && a == b) {
-                return Err(format!("{n1}와(과) {n2} 단축키가 같습니다"));
+                let (n1, n2) = (display(n1), display(n2));
+                return Err(tr(
+                    &format!("{n1}와(과) {n2} 단축키가 같습니다"),
+                    &format!("\"{n1}\" and \"{n2}\" have the same shortcut"),
+                )
+                .into());
             }
         }
         Ok(())
@@ -147,12 +162,12 @@ pub fn load(app: &AppHandle) -> Settings {
 }
 
 pub fn save(app: &AppHandle, s: &Settings) -> Result<(), String> {
-    let p = path(app).ok_or("설정 폴더를 찾을 수 없습니다")?;
+    let p = path(app).ok_or(tr("설정 폴더를 찾을 수 없습니다", "The settings folder was not found"))?;
     if let Some(dir) = p.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?;
-    std::fs::write(p, json).map_err(|e| format!("설정을 저장하지 못했습니다: {e}"))
+    std::fs::write(p, json).map_err(|e| format!("{}: {e}", tr("설정을 저장하지 못했습니다", "The settings could not be saved")))
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+import { tr } from '../core/lang';
 import { COMPOSITE_POSITION_NOTE, guideLines, itemText, pending, toMarkdownPages } from '../core/instructions';
 import type { CopyMode } from '../core/types';
 import type { Editor, Toast } from '../engine/editor';
@@ -8,11 +9,11 @@ import { getHeader, getPromptExtras } from './HeaderDialog';
 import { copyPngFile } from '../pwa/desktop';
 
 export const COPY_MODES: { id: CopyMode; label: string; hint: string }[] = [
-  { id: 'both', label: '이미지+텍스트', hint: '한 번의 붙여넣기로 이미지와 지시문 (ChatGPT는 텍스트만 받음)' },
-  { id: 'composite', label: '합성 이미지', hint: '지시문을 이미지 아래에 그려 넣은 한 장의 이미지' },
-  { id: 'sequence', label: '연속 복사', hint: '누를 때마다 이미지(여러 장이면 한 장씩) → 지시문 순서로 복사' },
-  { id: 'image', label: '이미지만', hint: '주석이 그려진 이미지' },
-  { id: 'text', label: '텍스트만', hint: '번호별 Markdown 지시문' },
+  { id: 'both', label: tr('이미지+텍스트', 'Image + text'), hint: tr('한 번의 붙여넣기로 이미지와 지시문 (ChatGPT는 텍스트만 받음)', 'Image and instructions in one paste (ChatGPT only takes the text)') },
+  { id: 'composite', label: tr('합성 이미지', 'Combined image'), hint: tr('지시문을 이미지 아래에 그려 넣은 한 장의 이미지', 'One image with the instructions drawn below the screenshot') },
+  { id: 'sequence', label: tr('연속 복사', 'Step by step'), hint: tr('누를 때마다 이미지(여러 장이면 한 장씩) → 지시문 순서로 복사', 'Each press copies the next part: every image one by one, then the instructions') },
+  { id: 'image', label: tr('이미지만', 'Image only'), hint: tr('주석이 그려진 이미지', 'The image with your marks') },
+  { id: 'text', label: tr('텍스트만', 'Text only'), hint: tr('번호별 Markdown 지시문', 'Numbered instructions as Markdown') },
 ];
 
 const redactionsIn = (objects: string) => objects.split('"role":"redact"').length - 1;
@@ -60,7 +61,7 @@ export function compositeText(ed: Editor): { items: string[]; notes: string[] } 
 /** Annotated screenshots at original resolution, stacked when there are several. */
 async function imageBlob(ed: Editor, withText: boolean): Promise<Blob> {
   const pages = await ed.renderAllPages();
-  if (!pages.length) throw new Error('이미지가 없습니다');
+  if (!pages.length) throw new Error(tr('이미지가 없습니다', 'There is no image'));
   const img = stack(pages);
   const t = compositeText(ed);
   return toBlob(withText && t.items.length ? composite(img, t.items, t.notes) : img);
@@ -71,9 +72,9 @@ let seqStep = 0;
 let seqTimer: ReturnType<typeof setTimeout> | undefined;
 
 const fallbacks = (ed: Editor, toast: (t: Toast) => void): Toast['actions'] => [
-  { label: '이미지만', run: () => void copy(ed, 'image', toast) },
-  { label: '텍스트만', run: () => void copy(ed, 'text', toast) },
-  { label: 'PNG 저장', run: () => void savePng(ed, toast) },
+  { label: tr('이미지만', 'Image only'), run: () => void copy(ed, 'image', toast) },
+  { label: tr('텍스트만', 'Text only'), run: () => void copy(ed, 'text', toast) },
+  { label: tr('PNG 저장', 'Save PNG'), run: () => void savePng(ed, toast) },
 ];
 
 /** Stacked screenshots longer than 3:1 (e.g. a 1200×6000 scroll capture). */
@@ -94,15 +95,15 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
     toast({ text: t, kind: 'warn' });
     return false;
   };
-  if (!hasImage && !text) return warn('복사할 이미지나 지시사항이 없습니다');
+  if (!hasImage && !text) return warn(tr('복사할 이미지나 지시사항이 없습니다', 'There is no image or instruction to copy'));
   const many = pages.length > 1;
   if (many && mode !== 'sequence' && mode !== 'text' && hasImage) {
     const sz = stackSize(pages.map((p) => p.image!));
     if (!canvasFits(sz.width, sz.height)) {
       toast({
-        text: `이미지 ${pages.length}장을 한 장으로 결합하면 ${sz.width}×${sz.height}로 브라우저 한도를 넘습니다. 연속 복사로 원본 해상도를 유지하세요`,
+        text: tr(`이미지 ${pages.length}장을 한 장으로 결합하면 ${sz.width}×${sz.height}로 브라우저 한도를 넘습니다. 연속 복사로 원본 해상도를 유지하세요`, `Combining ${pages.length} images would make ${sz.width}×${sz.height}, over the browser limit. Use step-by-step copy to keep the original resolution`),
         kind: 'error',
-        actions: [{ label: '연속 복사', run: () => void copy(ed, 'sequence', toast) }],
+        actions: [{ label: tr('연속 복사', 'Step by step'), run: () => void copy(ed, 'sequence', toast) }],
       });
       return false;
     }
@@ -116,42 +117,45 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
     clearTimeout(seqTimer);
     seqTimer = setTimeout(() => (seqStep = 0), 120_000);
     if (step < pages.length) {
-      parts = { png: ed.renderPage(pages[step].index).then((c) => (c ? toBlob(c) : Promise.reject(new Error('렌더링 실패')))) };
-      label = `${step + 1}/${steps} 이미지${many ? ` ${step + 1}` : ''} 복사됨 — 붙여넣은 뒤 다시 누르세요`;
+      parts = { png: ed.renderPage(pages[step].index).then((c) => (c ? toBlob(c) : Promise.reject(new Error(tr('렌더링 실패', 'Rendering failed'))))) };
+      label = tr(
+        `${step + 1}/${steps} 이미지${many ? ` ${step + 1}` : ''} 복사됨 — 붙여넣은 뒤 다시 누르세요`,
+        `${step + 1}/${steps} Image${many ? ` ${step + 1}` : ''} copied. Paste it, then press again`,
+      );
     } else {
       parts = { text };
-      label = `${steps}/${steps} 지시문 복사됨 — 이어서 붙여넣으세요`;
+      label = tr(`${steps}/${steps} 지시문 복사됨 — 이어서 붙여넣으세요`, `${steps}/${steps} Instructions copied. Paste them next`);
     }
     seqStep = step + 1 >= steps ? 0 : step + 1;
-    if (steps === 1) label = '복사됨';
+    if (steps === 1) label = tr('복사됨', 'Copied');
   } else if (mode === 'composite') {
     parts = hasImage ? { png: imageBlob(ed, true) } : { text };
-    label = hasImage ? `합성 이미지 복사됨${many ? ` (${pages.length}장 결합)` : ''}` : '지시문 복사됨';
+    label = hasImage ? tr(`합성 이미지 복사됨${many ? ` (${pages.length}장 결합)` : ''}`, `Combined image copied${many ? ` (${pages.length} images)` : ''}`) : tr('지시문 복사됨', 'Instructions copied');
   } else if (mode === 'image') {
-    if (!hasImage) return warn('이미지가 없습니다');
+    if (!hasImage) return warn(tr('이미지가 없습니다', 'There is no image'));
     parts = { png: imageBlob(ed, false) };
-    label = many ? `이미지 ${pages.length}장을 한 장으로 결합해 복사함` : '이미지 복사됨';
+    label = many ? tr(`이미지 ${pages.length}장을 한 장으로 결합해 복사함`, `${pages.length} images copied as one`) : tr('이미지 복사됨', 'Image copied');
   } else if (mode === 'text') {
-    if (!text) return warn('지시사항이 없습니다');
+    if (!text) return warn(tr('지시사항이 없습니다', 'There are no instructions'));
     parts = { text };
-    label = '지시문 복사됨';
+    label = tr('지시문 복사됨', 'Instructions copied');
   } else {
     parts = { png: hasImage ? imageBlob(ed, false) : undefined, text: text || undefined };
-    label = hasImage && text ? `이미지${many ? ` ${pages.length}장(결합)` : ''}+지시문을 클립보드에 기록함` : hasImage ? '이미지 복사됨' : '지시문 복사됨';
+    label = hasImage && text ? tr(`이미지${many ? ` ${pages.length}장(결합)` : ''}+지시문을 클립보드에 기록함`, `${many ? `${pages.length} images (as one)` : 'Image'} and instructions copied to the clipboard`) : hasImage ? tr('이미지 복사됨', 'Image copied') : tr('지시문 복사됨', 'Instructions copied');
   }
 
   const pending = writeClipboard(parts);
-  toast({ text: '복사 중…' });
+  toast({ text: tr('복사 중…', 'Copying…') });
   const r = await pending;
   if (r.ok && mode === 'composite' && hasImage && tooLong(pages.map((p) => p.image!))) {
     // AI chats shrink the whole picture by its long side, so a very long one loses detail; separate images keep it
     toast({
-      text: `${label} · 아주 긴 이미지라 AI가 줄여서 읽으면 글씨가 흐려질 수 있습니다. 연속 복사로 나눠 붙이면 더 정확합니다`,
+      text: tr(`${label} · 아주 긴 이미지라 AI가 줄여서 읽으면 글씨가 흐려질 수 있습니다. 연속 복사로 나눠 붙이면 더 정확합니다`, `${label} · This image is very long, so text may blur when the AI shrinks it. Pasting step by step is more accurate`),
       kind: 'warn',
-      actions: [{ label: '연속 복사', run: () => void copy(ed, 'sequence', toast) }],
+      actions: [{ label: tr('연속 복사', 'Step by step'), run: () => void copy(ed, 'sequence', toast) }],
     });
   } else if (r.ok) toast({ text: hint && parts.png ? `${label} · ${hint}` : label, kind: 'ok' });
-  else toast({ text: `복사 실패 — 클립보드에는 이전 내용이 남아 있습니다. ${r.reason}`, kind: 'error', actions: fallbacks(ed, toast) });
+  else toast({ text: tr(`복사 실패 — 클립보드에는 이전 내용이 남아 있습니다. ${r.reason}`, `Copy failed. The clipboard still has its previous content. ${r.reason}`), kind: 'error', actions: fallbacks(ed, toast) });
   return r.ok;
 }
 
@@ -160,7 +164,7 @@ export async function copyOriginal(ed: Editor, toast: (t: Toast) => void) {
   if (!img) return;
   const png = img.blob.type === 'image/png' ? Promise.resolve(img.blob) : toPng(img.el);
   const r = await writeClipboard({ png });
-  toast(r.ok ? { text: '원본 이미지 복사됨', kind: 'ok' } : { text: `복사 실패: ${r.reason}`, kind: 'error' });
+  toast(r.ok ? { text: tr('원본 이미지 복사됨', 'Original image copied'), kind: 'ok' } : { text: tr(`복사 실패: ${r.reason}`, `Copy failed: ${r.reason}`), kind: 'error' });
 }
 
 function toPng(el: HTMLImageElement) {
@@ -175,17 +179,17 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
 
 /** Windows app: annotated image as a file on the clipboard (path text for terminals); the prompt follows on request. */
 export async function copyAsFile(ed: Editor, toast: (t: Toast) => void) {
-  toast({ text: '파일로 복사 중…' });
+  toast({ text: tr('파일로 복사 중…', 'Copying as a file…') });
   try {
     const path = await copyPngFile(await imageBlob(ed, false));
     const text = promptText(ed);
     toast({
-      text: `파일로 복사함 (탐색기·채팅엔 파일, 터미널엔 경로로 붙여넣기) · ${path.split(/[\\/]/).pop()}`,
+      text: tr(`파일로 복사함 (탐색기·채팅엔 파일, 터미널엔 경로로 붙여넣기) · ${path.split(/[\\/]/).pop()}`, `Copied as a file (pastes as a file in Explorer and chats, as a path in a terminal) · ${path.split(/[\\/]/).pop()}`),
       kind: 'ok',
-      actions: text ? [{ label: '이어서 지시문 복사', run: () => void copy(ed, 'text', toast) }] : undefined,
+      actions: text ? [{ label: tr('이어서 지시문 복사', 'Now copy the instructions'), run: () => void copy(ed, 'text', toast) }] : undefined,
     });
   } catch (e) {
-    toast({ text: `파일로 복사 실패: ${e instanceof Error ? e.message : String(e)}`, kind: 'error', actions: fallbacks(ed, toast) });
+    toast({ text: `${tr('파일로 복사 실패', 'Copying as a file failed')}: ${e instanceof Error ? e.message : String(e)}`, kind: 'error', actions: fallbacks(ed, toast) });
   }
 }
 
@@ -197,7 +201,7 @@ export async function savePng(ed: Editor, toast: (t: Toast) => void, withText = 
       // too large to combine: save each screenshot separately at original resolution
       const pages = await ed.renderAllPages();
       for (const [i, c] of pages.entries()) download(await toBlob(c), `snapprompt-${stamp()}-${i + 1}.png`);
-      toast({ text: `결합 한도 초과 — 이미지 ${pages.length}장을 각각 저장했습니다`, kind: 'warn' });
+      toast({ text: tr(`결합 한도 초과 — 이미지 ${pages.length}장을 각각 저장했습니다`, `Too large to combine. Saved ${pages.length} images separately`), kind: 'warn' });
       return;
     }
     toast({ text: String((e as Error).message), kind: 'warn' });
@@ -229,7 +233,7 @@ const fromDataUrl = async (u: string) => (await fetch(u)).blob();
 
 export async function importProject(ed: Editor, f: File) {
   const data = JSON.parse(await f.text());
-  if (data?.app !== 'snapprompt') throw new Error('SnapPrompt 프로젝트 파일이 아닙니다');
+  if (data?.app !== 'snapprompt') throw new Error(tr('SnapPrompt 프로젝트 파일이 아닙니다', 'This is not a SnapPrompt project file'));
   if (data.version === 2) {
     const images = await Promise.all((data.images ?? []).map(async (im: any) => ({ id: im.id, blob: await fromDataUrl(im.dataUrl) })));
     const pages = (data.pages ?? []).map((p: any) => ({ ...p, objects: JSON.stringify(p.objects ?? []) }));

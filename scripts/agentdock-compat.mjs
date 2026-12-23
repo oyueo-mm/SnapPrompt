@@ -22,6 +22,7 @@ const chrome = process.env.CHROME_PATH || (existsSync('/usr/bin/google-chrome') 
 const ctx = await chromium.launchPersistentContext(await mkdtemp(path.join(tmpdir(), 'spad-')), {
   ...(chrome ? { executablePath: chrome } : {}),
   headless: true,
+  locale: 'ko-KR',
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--no-sandbox'],
 });
 await ctx.route('https://claude.ai/**', (r) => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fixture }));

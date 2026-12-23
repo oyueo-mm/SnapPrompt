@@ -14,7 +14,7 @@ const chrome = process.env.CHROME_PATH || (existsSync('/usr/bin/google-chrome') 
 const browser = await chromium.launch(chrome ? { executablePath: chrome } : {});
 try {
   for (const [w, h] of SIZES) {
-    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, locale: 'ko-KR' });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');
     const heap = async () => {

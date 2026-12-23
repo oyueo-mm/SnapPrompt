@@ -1,3 +1,4 @@
+import { tr } from "../core/lang";
 import { useEffect, useRef, useState } from "react";
 import type { IRect } from "../core/crop";
 import type { Editor, Toast } from "../engine/editor";
@@ -15,7 +16,7 @@ export function OcrDialog({
   onClose: () => void;
   toast: (t: Toast) => void;
 }) {
-  const [stage, setStage] = useState("준비 중");
+  const [stage, setStage] = useState(tr('준비 중', 'Preparing'));
   const [ratio, setRatio] = useState(0);
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -24,7 +25,7 @@ export function OcrDialog({
     alive.current = true;
     const region = ed.renderRegion(rect);
     if (!region) {
-      setErr("인식할 이미지가 없습니다");
+      setErr(tr('인식할 이미지가 없습니다', 'There is no image to read'));
       return;
     }
     recognize(region, (s, r) => {
@@ -35,7 +36,7 @@ export function OcrDialog({
       (t) => alive.current && setText(t),
       (e) =>
         alive.current &&
-        setErr(`텍스트 인식 실패: ${(e as Error)?.message ?? e}`),
+        setErr(`${tr('텍스트 인식 실패', 'Text recognition failed')}: ${(e as Error)?.message ?? e}`),
     );
     return () => {
       alive.current = false;
@@ -51,7 +52,7 @@ export function OcrDialog({
     <div
       className="help"
       role="dialog"
-      aria-label="텍스트 인식"
+      aria-label={tr('텍스트 인식', 'Text recognition')}
       onClick={onClose}
     >
       <div
@@ -73,12 +74,12 @@ export function OcrDialog({
               onChange={(e) => setText(e.target.value)}
               rows={8}
               data-testid="ocr-text"
-              placeholder="인식된 글자가 없습니다"
+              placeholder={tr('인식된 글자가 없습니다', 'No text found')}
               autoFocus
             />
             <div className="row-end">
               <span className="muted">
-                {rect.w}×{rect.h} · 가린 부분은 읽지 않음
+                {rect.w}×{rect.h} · {tr('가린 부분은 읽지 않음', 'redacted areas are not read')}
               </span>
               <span className="grow" />
               <button
@@ -87,12 +88,12 @@ export function OcrDialog({
                 onClick={() =>
                   void navigator.clipboard.writeText(text).then(
                     () =>
-                      toast({ text: "인식한 글자를 복사했습니다", kind: "ok" }),
-                    () => toast({ text: "복사하지 못했습니다", kind: "error" }),
+                      toast({ text: tr('인식한 글자를 복사했습니다', 'Recognized text copied'), kind: "ok" }),
+                    () => toast({ text: tr('복사하지 못했습니다', 'Could not copy'), kind: "error" }),
                   )
                 }
               >
-                복사
+                {tr('복사', 'Copy')}
               </button>
               <button
                 className="txtbtn primary"
@@ -100,8 +101,8 @@ export function OcrDialog({
                 data-testid="ocr-add"
                 title={
                   whole
-                    ? "새 지시로 추가"
-                    : "이 영역에 번호 표시를 만들고 지시로 추가"
+                    ? tr('새 지시로 추가', 'Add as a new instruction')
+                    : tr('이 영역에 번호 표시를 만들고 지시로 추가', 'Mark this area with a number and add the text as its instruction')
                 }
                 onClick={() => {
                   const quoted = `"${text.trim().replace(/\s*\n\s*/g, " / ")}" `;
@@ -110,7 +111,7 @@ export function OcrDialog({
                   onClose();
                 }}
               >
-                지시로 추가
+                {tr('지시로 추가', 'Add as instruction')}
               </button>
             </div>
           </>
@@ -119,7 +120,7 @@ export function OcrDialog({
           <div className="row-end">
             <span className="grow" />
             <button className="txtbtn" onClick={onClose}>
-              {err ? "닫기" : "취소"}
+              {err ? tr('닫기', 'Close') : tr('취소', 'Cancel')}
             </button>
           </div>
         )}

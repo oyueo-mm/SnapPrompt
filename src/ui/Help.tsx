@@ -1,32 +1,34 @@
+import { tr } from '../core/lang';
+
 const ROWS: [string, string][] = [
-  ['Ctrl+V / 드래그', '이미지 붙여넣기 · 열기'],
-  ['V R O A L P T', '선택 · 영역 · 원 · 화살표 · 직선 · 펜 · 텍스트'],
-  ['H X M B', '형광펜 · 가리기 · 모자이크 · 흐림'],
-  ['D I', '측정 · 색상 추출'],
-  ['N', '번호 지시 켜기/끄기 (선택 개체 또는 새 도형)'],
-  ['번호 배지 클릭 · 드래그', '그 표시 선택 + 지시 입력 · 배지 위치 옮기기'],
-  ['Ctrl+Enter', '전체 복사'],
-  ['Ctrl+Z / Ctrl+Shift+Z', '실행 취소 / 다시 실행'],
-  ['Ctrl+D · Delete', '복제 · 삭제'],
-  ['Ctrl+G / Ctrl+Shift+G', '그룹 / 그룹 해제'],
-  ['[ ] (Shift)', '레이어 뒤로/앞으로 (맨 끝)'],
-  ['방향키 (Shift)', '1px (10px) 이동'],
-  ['Shift+드래그', '정사각형·정원 / 45° 단위 선'],
-  ['Space+드래그 · 휠', '화면 이동'],
-  ['Ctrl+휠 · + -', '확대/축소'],
-  ['Shift+1 · Shift+0', '화면 맞춤 · 100%'],
-  ['Alt+↑/↓ (지시 입력 중)', '지시 순서 변경'],
-  ['Alt+←/→', '이전/다음 이미지'],
-  ['Alt+드래그', '정렬 가이드 없이 이동'],
-  ['C → 드래그 → Enter', '이미지 자르기 (표시는 위치 유지)'],
-  ['C → 드래그 → 텍스트 인식', '영역 글자 인식 (기기 안에서, 가린 부분 제외)'],
-  ['Ctrl+V · 드롭 (작업 중)', '이미지 추가 (번호 이어짐)'],
-  ['\\', '지시사항 패널 접기/펼치기'],
+  [tr('Ctrl+V / 드래그', 'Ctrl+V / drag'), tr('이미지 붙여넣기 · 열기', 'Paste or open an image')],
+  ['V R O A L P T', tr('선택 · 영역 · 원 · 화살표 · 직선 · 펜 · 텍스트', 'Select · box · circle · arrow · line · pen · text')],
+  ['H X M B', tr('형광펜 · 가리기 · 모자이크 · 흐림', 'Highlighter · redact · mosaic · blur')],
+  ['D I', tr('측정 · 색상 추출', 'Measure · color picker')],
+  ['N', tr('번호 지시 켜기/끄기 (선택 개체 또는 새 도형)', 'Numbered instruction on/off (selection or new shapes)')],
+  [tr('번호 배지 클릭 · 드래그', 'Number badge: click · drag'), tr('그 표시 선택 + 지시 입력 · 배지 위치 옮기기', 'Select its mark and type the instruction · move the badge')],
+  ['Ctrl+Enter', tr('전체 복사', 'Copy all')],
+  ['Ctrl+Z / Ctrl+Shift+Z', tr('실행 취소 / 다시 실행', 'Undo / redo')],
+  ['Ctrl+D · Delete', tr('복제 · 삭제', 'Duplicate · delete')],
+  ['Ctrl+G / Ctrl+Shift+G', tr('그룹 / 그룹 해제', 'Group / ungroup')],
+  ['[ ] (Shift)', tr('레이어 뒤로/앞으로 (맨 끝)', 'Layer backward/forward (all the way)')],
+  [tr('방향키 (Shift)', 'Arrow keys (Shift)'), tr('1px (10px) 이동', 'Move 1px (10px)')],
+  [tr('Shift+드래그', 'Shift+drag'), tr('정사각형·정원 / 45° 단위 선', 'Square or circle / lines in 45° steps')],
+  [tr('Space+드래그 · 휠', 'Space+drag · wheel'), tr('화면 이동', 'Pan')],
+  [tr('Ctrl+휠 · + -', 'Ctrl+wheel · + -'), tr('확대/축소', 'Zoom')],
+  ['Shift+1 · Shift+0', tr('화면 맞춤 · 100%', 'Fit to view · 100%')],
+  [tr('Alt+↑/↓ (지시 입력 중)', 'Alt+↑/↓ (while typing an instruction)'), tr('지시 순서 변경', 'Reorder the instruction')],
+  ['Alt+←/→', tr('이전/다음 이미지', 'Previous/next image')],
+  [tr('Alt+드래그', 'Alt+drag'), tr('정렬 가이드 없이 이동', 'Move without alignment guides')],
+  [tr('C → 드래그 → Enter', 'C → drag → Enter'), tr('이미지 자르기 (표시는 위치 유지)', 'Crop the image (marks stay in place)')],
+  [tr('C → 드래그 → 텍스트 인식', 'C → drag → Recognize text'), tr('영역 글자 인식 (기기 안에서, 가린 부분 제외)', 'Read the text in an area (on this device, without redacted parts)')],
+  [tr('Ctrl+V · 드롭 (작업 중)', 'Ctrl+V · drop (while working)'), tr('이미지 추가 (번호 이어짐)', 'Add an image (numbers continue)')],
+  ['\\', tr('지시사항 패널 접기/펼치기', 'Hide/show the instructions panel')],
 ];
 
 export function Help({ onClose }: { onClose: () => void }) {
   return (
-    <div className="help" role="dialog" aria-label="단축키" onClick={onClose}>
+    <div className="help" role="dialog" aria-label={tr('단축키', 'Shortcuts')} onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()}>
         <table>
           <tbody>
@@ -41,8 +43,10 @@ export function Help({ onClose }: { onClose: () => void }) {
           </tbody>
         </table>
         <p className="muted">
-          가리기(X)는 내보낼 때 해당 영역 픽셀을 불투명하게 덮어씁니다. 모자이크·흐림은 원본 추정이 가능할 수 있어 민감정보에는 가리기를 쓰세요.
-          측정값은 이미지 픽셀 기준이며 CSS 픽셀과 다를 수 있습니다(예: 배율 200% 화면 → 2배). 모든 데이터는 이 브라우저에만 저장됩니다.
+          {tr(
+            '가리기(X)는 내보낼 때 해당 영역 픽셀을 불투명하게 덮어씁니다. 모자이크·흐림은 원본 추정이 가능할 수 있어 민감정보에는 가리기를 쓰세요. 측정값은 이미지 픽셀 기준이며 CSS 픽셀과 다를 수 있습니다(예: 배율 200% 화면 → 2배). 모든 데이터는 이 브라우저에만 저장됩니다.',
+            'Redact (X) overwrites the pixels of that area in everything you export. Mosaic and blur can sometimes be reversed, so use Redact for sensitive information. Measurements are in image pixels and may differ from CSS pixels (a display at 200% gives twice the value). All data stays in this browser.',
+          )}
         </p>
       </div>
     </div>

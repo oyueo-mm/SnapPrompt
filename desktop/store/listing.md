@@ -62,14 +62,14 @@ SnapPrompt Studio는 화면을 캡처해 고칠 곳에 번호를 달고, 번호�
 5. `5-shortcuts.png`: 단축키와 캡처할 모니터를 원하는 대로 바꿉니다.
 
 ## English (en-US)
-**Short description:** Number what needs to change on a screenshot, write a note for each number, and paste the image and notes into an AI chat in one go. Free, no account. The interface is in Korean.
+**Short description:** Number what needs to change on a screenshot, write a note for each number, and paste the image and notes into an AI chat in one go. Free, no account.
 
 **Description:**
 Asking an AI to fix a screen is easy. Explaining which part you mean is not.
 
 SnapPrompt Studio captures your screen, puts a number on each thing you want changed, and copies the image together with your numbered instructions. Paste it into an AI chat such as Claude or ChatGPT and it gets both.
 
-Please note: the app interface is currently available in Korean only. You can write your instructions in any language.
+The app is available in English and Korean, and the copied instructions follow the language you choose.
 
 How it works
 1. Press Ctrl+Shift+2 and select the part of the screen you need.
@@ -117,12 +117,12 @@ Uninstalling the app also deletes the work saved in it.
 
 ## 작성 규칙 (근거)
 - 검색어에 다른 제품 이름을 넣지 않는다. 이전 검색어의 "ChatGPT"는 [스토어 정책 10.1.3](https://learn.microsoft.com/windows/apps/publish/store-policies)에 어긋나 뺐다. 최대 7개.
-- 앱 화면이 한국어뿐이라는 점은 영어 설명에 반드시 적는다(정책 10.7). 영어 화면이 생기면 지운다.
+- 영어 설명의 "English and Korean" 문장은 영어 화면이 든 버전과 함께만 제출한다. 그 전 버전(0.1.2 이하)은 "한국어 화면뿐" 안내를 유지한다(정책 10.7).
 - 설명에는 URL과 HTML을 넣지 않는다. 짧은 설명은 270자 이내, 기능은 최대 20개·각 200자 이내.
 - 글자 인식(OCR)은 Windows 앱에서 동작을 확인한 뒤에 넣는다(`docs/VERIFICATION.md` 미검증).
 
 ## 제출 옵션
 - **제한된 기능 사유(runFullTrust):** SnapPrompt Studio is a Win32 desktop app (Tauri/WebView2). It needs full trust to register global hotkeys (Ctrl+Shift+1, 2 and 3), keep a system-tray icon, and capture the screen when the user presses the hotkey. No data is transmitted off the device.
-- **인증 참고 사항(Notes for certification):** Launch the app; it shows the editor and a tray icon. Press Ctrl+Shift+2 and drag to capture an area into the editor (Ctrl+Shift+3 captures the full screen, Ctrl+Shift+1 opens the window). Closing the window keeps the app in the tray; use tray menu "종료" (Quit) to exit. No account or test credentials are required.
+- **인증 참고 사항(Notes for certification):** Launch the app; it shows the editor and a tray icon. Press Ctrl+Shift+2 and drag to capture an area into the editor (Ctrl+Shift+3 captures the full screen, Ctrl+Shift+1 opens the window). Closing the window keeps the app in the tray; use "Quit" ("종료" in Korean) in the tray menu to exit. No account or test credentials are required.
 - **연령 등급(IARC):** 사용자 간 소통·구매·위치·개인정보 공유 없음, 폭력·성적 콘텐츠 없음 → 예상 전체 이용가
 - **개인정보:** "개인 정보에 액세스/수집" → 아니요(로컬 전용). 방침 URL은 위
