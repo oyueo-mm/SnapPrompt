@@ -364,26 +364,71 @@ export class Editor {
     }
     if (tool === 'text') {
       if (e.target instanceof IText) return;
-      const img = this.currentImage;
-      const t = new IText('', {
-        left: p.x,
-        top: p.y,
-        fill: this.state.style.color,
-        fontSize: Math.max(18, Math.round(img.width / 70)),
-        fontFamily: 'system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif',
-        fontWeight: '600',
-        ...this.baseProps('text'),
-      });
-      this.canvas.add(t);
-      this.canvas.setActiveObject(t);
-      t.enterEditing();
-      this.setTool('select');
+      this.addText(p);
       return;
     }
     if (!DRAG_TOOLS.includes(tool)) return;
     const obj = this.createShape(tool, p);
     this.drawing = { obj, start: p };
     this.canvas.add(obj);
+  }
+
+  private addText(p: Point) {
+    const t = new IText('', {
+      left: p.x,
+      top: p.y,
+      fill: this.state.style.color,
+      fontSize: Math.max(18, Math.round(this.currentImage!.width / 70)),
+      fontFamily: 'system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif',
+      fontWeight: '600',
+      ...this.baseProps('text'),
+    });
+    this.canvas.add(t);
+    this.canvas.setActiveObject(t);
+    t.enterEditing();
+    this.setTool('select');
+  }
+
+  /** Keyboard counterpart of dragging: a mark with the current tool in the middle of the visible image. */
+  addAtCenter() {
+    const img = this.currentImage;
+    const { tool } = this.state;
+    if (!img || (tool !== 'text' && !DRAG_TOOLS.includes(tool))) return;
+    const [z, , , , tx, ty] = this.canvas.viewportTransform;
+    // visible part of the image, or all of it when it was panned out of view
+    const span = (size: number, view: number, t: number): [number, number] => {
+      const a = Math.max(0, -t / z);
+      const b = Math.min(size, (view - t) / z);
+      return b - a >= 8 ? [a, b] : [0, size];
+    };
+    const [x0, x1] = span(img.width, this.canvas.width, tx);
+    const [y0, y1] = span(img.height, this.canvas.height, ty);
+    const w = Math.round((x1 - x0) / 4);
+    const h = Math.round((y1 - y0) / 4);
+    const p = new Point(Math.round((x0 + x1 - w) / 2), Math.round((y0 + y1 - h) / 2));
+    if (tool === 'text') return this.addText(p);
+    const o = this.createShape(tool, p);
+    if (o instanceof Segment) {
+      o.points[1] = new Point(p.x + w, tool === 'measure' ? p.y : p.y + h);
+      o.setBoundingBox(true);
+    } else if (o instanceof Ellipse) o.set({ rx: w / 2, ry: h / 2 });
+    else o.set({ width: w, height: h });
+    this.canvas.add(o);
+    this.afterCreate(o);
+    this.setTool('select');
+    this.canvas.setActiveObject(o);
+    this.canvas.requestRenderAll();
+  }
+
+  /** Steps through the marks in drawing order. */
+  selectNext(step: 1 | -1) {
+    const objs = this.canvas.getObjects().filter((o) => o.visible !== false);
+    if (!objs.length) return;
+    const cur = this.canvas.getActiveObject();
+    const at = cur ? objs.indexOf(cur) : -1;
+    const next = objs[at < 0 ? (step > 0 ? 0 : objs.length - 1) : (at + step + objs.length) % objs.length];
+    this.canvas.setActiveObject(next);
+    this.canvas.requestRenderAll();
   }
 
   private onMove(e: TPointerEventInfo) {
@@ -640,7 +685,12 @@ export class Editor {
     return {
       id: this.pages[this.pageIndex].id,
       imageId: this.imageId,
-      objects: JSON.stringify(this.canvas.getObjects().map((o) => o.toObject())),
+      objects: JSON.stringify(
+        this.canvas
+          .getObjects()
+          .filter((o) => !(o instanceof IText) || o.text.trim()) // a text box just opened, nothing typed yet
+          .map(toSceneObject),
+      ),
       instructions: this.state.instructions,
       marks: this.markBoxes(),
     };
@@ -681,14 +731,16 @@ export class Editor {
     });
   }
 
-  private async showPage(i: number) {
+  /** Shows page `i` of `pages`. Unreadable objects throw before anything on screen has changed. */
+  private async showPage(i: number, pages = this.pages) {
+    const p = pages[i];
+    const objs = (await util.enlivenObjects(JSON.parse(p.objects))) as FabricObject[];
+    this.pages = pages;
     this.pageIndex = i;
-    const p = this.pages[i];
     this.restoring = true;
     try {
       this.canvas.discardActiveObject();
       this.canvas.remove(...this.canvas.getObjects());
-      const objs = (await util.enlivenObjects(JSON.parse(p.objects))) as FabricObject[];
       this.canvas.add(...objs);
       this.applyImage(p.imageId && this.images.has(p.imageId) ? p.imageId : null);
       this.set({ instructions: p.instructions, focusSid: null, selection: null });
@@ -760,7 +812,7 @@ export class Editor {
   // ---------- view ----------
   /**
    * `shiftY`: how far the stage's top edge moved on screen (e.g. the toolbar wrapped to a second
-   * row when a selection showed its properties). The view is panned back so the image stays put.
+   * row in a narrower window). The view is panned back so the image stays put.
    */
   resize(w: number, h: number, shiftY = 0) {
     this.canvas.setDimensions({ width: w, height: h });
@@ -773,10 +825,11 @@ export class Editor {
     const img = this.currentImage;
     if (!img) return;
     const pad = 24;
+    const top = 40; // room for the properties of a selection (.propsbar)
     const W = this.canvas.width;
     const H = this.canvas.height;
-    const z = Math.min((W - pad * 2) / img.width, (H - pad * 2) / img.height, 1);
-    this.canvas.setViewportTransform([z, 0, 0, z, (W - img.width * z) / 2, (H - img.height * z) / 2]);
+    const z = Math.min((W - pad * 2) / img.width, (H - top - pad) / img.height, 1);
+    this.canvas.setViewportTransform([z, 0, 0, z, (W - img.width * z) / 2, top + (H - top - pad - img.height * z) / 2]);
     this.set({ zoom: z });
   }
 
@@ -877,8 +930,8 @@ export class Editor {
   focus(sid: string | null, select = true) {
     this.set({ focusSid: sid });
     if (select && sid) {
-      const o = this.canvas.getObjects().find((x) => x.sid === sid);
-      if (o) this.canvas.setActiveObject(o);
+      const mark = this.findMark(sid);
+      if (mark) this.canvas.setActiveObject(mark.top);
       else this.canvas.discardActiveObject();
     }
     this.canvas.requestRenderAll();
@@ -997,15 +1050,26 @@ export class Editor {
     this.commitSoon();
   }
 
+  /** The marked object, also inside a group. `top` is what sits on the canvas (the group, or the object itself). */
+  private findMark(sid: string | undefined): { top: FabricObject; o: FabricObject } | null {
+    if (!sid) return null;
+    for (const top of this.canvas.getObjects()) {
+      const o = flatten([top]).find((x) => x.sid === sid);
+      if (o) return { top, o };
+    }
+    return null;
+  }
+
   removeInstruction(id: string) {
     const ins = this.state.instructions.find((i) => i.id === id);
     if (!ins) return;
-    if (ins.objectId) {
-      const o = this.canvas.getObjects().find((x) => x.sid === ins.objectId);
-      if (o) {
-        this.canvas.discardActiveObject();
-        this.canvas.remove(o);
-      }
+    const mark = this.findMark(ins.objectId);
+    if (mark) {
+      this.canvas.discardActiveObject();
+      const { top, o } = mark;
+      const parent = o === top ? null : (o.group as Group);
+      if (parent) parent.remove(o);
+      if (!parent || !flatten([top]).some((x) => !(x instanceof Group))) this.canvas.remove(top);
     }
     this.set({ instructions: this.state.instructions.filter((i) => i.id !== id), focusSid: null });
     this.commit();
@@ -1027,13 +1091,19 @@ export class Editor {
   setDone(id: string, done: boolean) {
     const ins = this.state.instructions.find((i) => i.id === id);
     if (!ins || !!ins.done === done) return;
-    const o = ins.objectId ? this.canvas.getObjects().find((x) => x.sid === ins.objectId) : undefined;
-    if (o) {
-      if (done && this.canvas.getActiveObjects().includes(o)) this.canvas.discardActiveObject();
-      o.set({ visible: !done });
+    const mark = this.findMark(ins.objectId);
+    if (mark) {
+      if (done && this.canvas.getActiveObjects().includes(mark.top)) this.canvas.discardActiveObject();
+      mark.o.set({ visible: !done });
+      for (let g = mark.o.group; g; g = g.group) g.set({ dirty: true });
     }
     this.set({
-      instructions: this.state.instructions.map((i) => (i.id !== id ? i : done ? { ...i, done: true } : { id: i.id, objectId: i.objectId, text: i.text })),
+      instructions: this.state.instructions.map((i) => {
+        if (i.id !== id) return i;
+        const next: Instruction = { ...i, done: true };
+        if (!done) delete next.done;
+        return next;
+      }),
       focusSid: done && ins.objectId === this.state.focusSid ? null : this.state.focusSid,
     });
     this.canvas.requestRenderAll();
@@ -1125,6 +1195,7 @@ export class Editor {
     const snap = this.snapshot();
     const changed = this.history.push(snap, sameDoc);
     if (!changed) this.history.replace(snap);
+    this.releaseImages();
     this.publishPages();
     this.set({
       revision: changed ? this.state.revision + 1 : this.state.revision,
@@ -1133,7 +1204,7 @@ export class Editor {
       hasMeasurements: this.allPages().some(({ page }) => page.objects.includes('"kind":"measure"')),
     });
     this.canvas.requestRenderAll();
-    this.onCommit();
+    if (changed) this.onCommit(); // leaving a field without editing it is not something to save
   }
 
   async undo() {
@@ -1142,6 +1213,7 @@ export class Editor {
     if (s) await this.restore(s);
   }
   async redo() {
+    this.flushPending(); // text typed since the undo becomes its own step instead of vanishing
     const s = this.history.redo();
     if (s) await this.restore(s);
   }
@@ -1150,10 +1222,33 @@ export class Editor {
     if (this.commitTimer) this.commit();
   }
 
+  /** Commits what is still being typed (instruction or text on the canvas), e.g. before the page closes. */
+  flush() {
+    const a = this.canvas.getActiveObject();
+    if (this.commitTimer || (a instanceof IText && a.isEditing && a.text.trim())) this.commit();
+  }
+
+  /** Frees screenshots that no undo step refers to any more (the desktop app stays open for days). */
+  private releaseImages() {
+    const used = new Set<string>();
+    for (const s of this.history.all()) for (const p of s.pages) if (p.imageId) used.add(p.imageId);
+    // only ones that were in the history before: an image being added right now is not there yet
+    for (const id of this.inHistory) {
+      const rec = used.has(id) ? undefined : this.images.get(id);
+      if (!rec) continue;
+      URL.revokeObjectURL(rec.url);
+      this.images.delete(id);
+    }
+    this.inHistory = used;
+  }
+  private inHistory = new Set<string>();
+
   private async restore(s: Snapshot, resetHistory = false) {
-    this.pages = s.pages;
-    await this.showPage(Math.min(s.pageIndex, s.pages.length - 1));
-    if (resetHistory) this.history.reset(this.snapshot());
+    await this.showPage(Math.max(0, Math.min(s.pageIndex, s.pages.length - 1)), s.pages);
+    if (resetHistory) {
+      this.history.reset(this.snapshot());
+      this.releaseImages();
+    }
     this.set({
       revision: this.state.revision + 1,
       canUndo: this.history.canUndo,
@@ -1170,14 +1265,20 @@ export class Editor {
     const used = new Set(snap.pages.map((p) => p.imageId).filter(Boolean));
     return {
       version: 2,
-      images: [...used].map((id) => ({ id: id!, blob: this.images.get(id!)!.blob })).filter((x) => x.blob),
+      images: [...used].flatMap((id) => {
+        const rec = this.images.get(id!);
+        return rec ? [{ id: id!, blob: rec.blob }] : [];
+      }),
       pages: snap.pages,
       pageIndex: snap.pageIndex,
     };
   }
 
-  /** Accepts v2 (multi-page) and v1 (single image) documents. */
-  async hydrate(data: SavedDoc | LegacyDoc) {
+  /**
+   * Accepts v2 (multi-page) and v1 (single image) documents. Returns how many screenshots could not
+   * be read: their pages keep marks and instructions. Throws, changing nothing, when none can be read.
+   */
+  async hydrate(data: SavedDoc | LegacyDoc): Promise<number> {
     let doc: SavedDoc;
     if ('version' in data && data.version === 2) doc = data;
     else {
@@ -1189,10 +1290,12 @@ export class Editor {
         pageIndex: 0,
       };
     }
-    for (const im of doc.images) if (!this.images.has(im.id)) await this.decode(im.blob, im.id);
-    if (!doc.pages.length) doc.pages = [emptyPage()];
-    await this.restore({ pages: doc.pages, pageIndex: doc.pageIndex }, true);
+    const failed: unknown[] = [];
+    for (const im of doc.images) if (!this.images.has(im.id)) await this.decode(im.blob, im.id).catch((err) => failed.push(err));
+    if (failed.length && failed.length === doc.images.length) throw failed[0];
+    await this.restore({ pages: doc.pages.length ? doc.pages : [emptyPage()], pageIndex: doc.pageIndex }, true);
     this.fit();
+    return failed.length;
   }
 
   clearAll() {
@@ -1318,6 +1421,21 @@ export interface LegacyDoc {
   image: { id: string; blob: Blob } | null;
   objects: string;
   instructions: Instruction[];
+}
+
+/**
+ * Object data in image coordinates. While several objects are selected Fabric keeps their position
+ * relative to the selection; saving that would move them on the next undo, page switch or reload.
+ */
+function toSceneObject(o: FabricObject) {
+  if (!(o.group instanceof ActiveSelection)) return o.toObject();
+  const { left, top, angle, scaleX, scaleY, skewX, skewY, flipX, flipY } = o;
+  util.addTransformToObject(o, o.group.calcOwnMatrix());
+  try {
+    return o.toObject();
+  } finally {
+    o.set({ left, top, angle, scaleX, scaleY, skewX, skewY, flipX, flipY });
+  }
 }
 
 const roundBox = (b: { left: number; top: number; width: number; height: number }) => ({

@@ -1,14 +1,17 @@
-import { type Lang, lang, tr } from './core/lang';
+import { count, type Lang, lang, tr } from './core/lang';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { type CopyPrefs, fromLink, normalize, pasteHint, prefsKey, resolveMode } from './core/targets';
 import type { Style, Tool } from './core/types';
 import { Editor, type Toast } from './engine/editor';
-import { describeSaveError, idbGet, idbSet, prefs, requestPersist } from './storage/db';
+import { describeSaveError, idbSet, prefs, requestPersist } from './storage/db';
+import { loadDoc, saveDoc, saveOnExit } from './storage/doc';
 import { copy, exportProject } from './ui/actions';
 import { parseLink } from './core/agentdock';
-import { normalizeDpr } from './core/instructions';
+import { blankMarks, normalizeDpr } from './core/instructions';
 import { opener, sendToAgentDock } from './ui/agentdock';
 import { BottomBar } from './ui/BottomBar';
+import { dialogOpen } from './ui/Dialog';
+import { describeSelection } from './ui/describe';
 import { Help } from './ui/Help';
 import { Panel } from './ui/Panel';
 import { PageStrip } from './ui/PageStrip';
@@ -18,6 +21,7 @@ import { watchClipboardOnFocus } from './pwa/clipboardWatch';
 import { isDesktop, onDesktopCapture } from './pwa/desktop';
 import { EmptyCapture } from './ui/CaptureMenu';
 import { loadSample } from './ui/sample';
+import { PropsBar } from './ui/PropsBar';
 import { Toolbar } from './ui/Toolbar';
 import { RecentDialog } from './ui/Recent';
 import { archiveCurrent, openRecent } from './storage/recent';
@@ -29,6 +33,12 @@ const TOOL_KEYS: Record<string, Tool> = {
 export { TOOL_KEYS };
 
 type Theme = 'system' | 'light' | 'dark';
+
+const deferred = () => {
+  let done = () => {};
+  const promise = new Promise<void>((r) => (done = r));
+  return { promise, done };
+};
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -61,12 +71,17 @@ export default function App() {
   const [focusIns, setFocusIns] = useState<{ sid: string; n: number } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const hideToastIn = (ms: number) => {
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
+  };
   const showToast = useCallback((t: Toast) => {
     setToast(t);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), t.actions ? 8000 : t.kind === 'error' ? 6000 : 2200);
+    hideToastIn(t.actions ? 8000 : t.kind === 'error' ? 6000 : Math.min(6000, Math.max(2200, 1000 + t.text.length * 60)));
   }, []);
 
+  /** Settles once the autosaved work has been read back (or there is none). */
+  const restored = useRef(deferred());
   /** Writes pending edits now; false when they could not be saved. */
   const flushSave = useRef<() => Promise<boolean>>(async () => false);
   /** The language is fixed per page load (core/lang.ts): save the work, then reload. */
@@ -90,13 +105,20 @@ export default function App() {
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let dirty = false;
     let failed = false;
+    let toldMoved = false;
     let ready = false; // never overwrite the saved doc before it has been restored
-    const save = async () => {
+    let saving: Promise<void> = Promise.resolve();
+    const save = () => (saving = saving.then(write));
+    const write = async () => {
       clearTimeout(saveTimer);
       if (!dirty || !ready) return;
       dirty = false;
       try {
-        await idbSet('doc', e.serialize());
+        const moved = await saveDoc(e.serialize());
+        if (moved && !toldMoved) {
+          toldMoved = true;
+          showToast({ text: tr('다른 창에서 저장한 작업을 최근 작업에 보관했습니다', 'Work saved from another window was moved to Recent work') });
+        }
         if (failed) showToast({ text: tr('자동 저장이 다시 동작합니다', 'Autosave is working again'), kind: 'ok' });
         failed = false;
         setSaveError(null);
@@ -125,9 +147,19 @@ export default function App() {
       saveTimer = setTimeout(() => void save(), 400);
     };
     const flush = () => {
-      if (document.visibilityState === 'hidden') void save();
+      e.flush(); // text typed in the last moments is not committed yet
+      if (dirty && ready) void saveOnExit(e.serialize()).catch(() => {});
+      void save();
     };
-    document.addEventListener('visibilitychange', flush);
+    // only while autosave is failing: closing now would lose the work, so let the browser ask first
+    const confirmLeave = (ev: BeforeUnloadEvent) => {
+      if (failed && dirty) ev.preventDefault();
+    };
+    window.addEventListener('beforeunload', confirmLeave);
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', flush);
     let stageTop: number | null = null;
     const ro = new ResizeObserver(([entry]) => {
@@ -137,11 +169,16 @@ export default function App() {
       stageTop = top;
     });
     ro.observe(stageEl.current!);
-    void idbGet<any>('doc')
+    void loadDoc()
       .then(async (doc) => {
-        if (doc?.pages || doc?.objects) {
+        if (doc && ('pages' in doc || 'objects' in doc)) {
           try {
-            await e.hydrate(doc);
+            const lost = await e.hydrate(doc);
+            dirty = false; // just read from disk: opening a second window must not count as an edit
+            if (lost) {
+              await idbSet(`doc.broken.${Date.now()}`, doc).catch(() => {});
+              showToast({ text: tr(`자동 저장본에서 이미지 ${lost}장을 읽지 못했습니다. 표시와 지시는 복원했습니다`, `${count(lost, 'image')} in the autosaved work could not be read. The marks and instructions were restored`), kind: 'warn' });
+            }
           } catch {
             // keep the unreadable copy aside instead of overwriting it with an empty document
             await idbSet(`doc.broken.${Date.now()}`, doc).catch(() => {});
@@ -149,11 +186,11 @@ export default function App() {
             e.clearAll();
           }
         }
-        e.fit();
       })
       .catch(() => showToast({ text: tr('자동 저장소를 열 수 없습니다 (사생활 보호 모드 등). 프로젝트 파일 저장을 사용하세요', 'Autosave storage is not available (private browsing?). Please use Save project file'), kind: 'warn' }))
       .finally(() => {
         ready = true;
+        restored.current.done();
         if (dirty) void save();
       });
     setEd(e);
@@ -161,8 +198,9 @@ export default function App() {
     return () => {
       ro.disconnect();
       clearTimeout(saveTimer);
-      document.removeEventListener('visibilitychange', flush);
+      document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', confirmLeave);
       e.dispose();
     };
   }, [showToast]);
@@ -193,7 +231,8 @@ export default function App() {
   const sampleId = useRef<string | null>(null);
   const startSample = () => {
     if (!ed) return;
-    loadSample(ed)
+    restored.current.promise
+      .then(() => loadSample(ed))
       .then((id) => (sampleId.current = id))
       .catch((err) => showToast({ text: String((err as Error).message), kind: 'error' }));
   };
@@ -221,6 +260,7 @@ export default function App() {
   const loadFile = useCallback(
     async (f: Blob) => {
       if (!ed || !f.type.startsWith('image/')) return false;
+      await restored.current.promise; // pasted right after opening: restoring the saved work would replace it
       // the first real screenshot takes the place of the example instead of becoming image 2
       const { pages } = ed.getState();
       if (sampleId.current && pages.length === 1 && ed.currentImage?.id === sampleId.current) ed.clearAll();
@@ -337,7 +377,26 @@ export default function App() {
     if (!ed) return;
     const rev = ed.getState().revision;
     setCopiedRev(null);
-    if (await copy(ed, copyMode, showToast, pasteHint(copyPrefs.target, /Windows/.test(navigator.userAgent)))) setCopiedRev(rev);
+    const blank = blankMarks(ed.allPages().map((p) => p.page.instructions));
+    const report = (t: Toast) => {
+      if (t.kind !== 'ok' || copyMode === 'image' || !blank.length) return showToast(t);
+      const { page, sid } = blank[0];
+      const nums = blank.map((b) => b.n).join(', ');
+      showToast({
+        ...t,
+        text: `${t.text} · ${tr(`${nums}번은 지시가 비어 있음`, `No instruction written for ${nums}`)}`,
+        actions: [
+          {
+            label: tr('지시 입력', 'Write it'),
+            run: () => {
+              setPanelOpen(true);
+              void ed.switchPage(page).then(() => setFocusIns({ sid, n: Date.now() }));
+            },
+          },
+        ],
+      });
+    };
+    if (await copy(ed, copyMode, report, pasteHint(copyPrefs.target, /Windows/.test(navigator.userAgent)))) setCopiedRev(rev);
   }, [ed, copyMode, showToast, copyPrefs.target]);
   copyAllRef.current = copyAll;
 
@@ -345,7 +404,7 @@ export default function App() {
   useEffect(() => {
     if (!ed) return;
     const onPaste = (e: ClipboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || dialogOpen()) return;
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
       if (!file) return;
       e.preventDefault();
@@ -375,10 +434,16 @@ export default function App() {
   // keyboard
   useEffect(() => {
     if (!ed) return;
+    // a control reached with Tab reacts to Space/Enter itself; after a mouse click those keys still belong to the canvas
+    let byPointer = false;
+    const pointer = () => (byPointer = true);
+    const onControl = (e: KeyboardEvent) => !byPointer && e.target instanceof HTMLElement && !!e.target.closest('button, a, summary');
     const down = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') byPointer = false;
+      if (dialogOpen()) return; // the canvas behind a dialog must not change
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
-      if (e.key === 'Enter' && !mod && ed.getState().tool === 'crop' && !isTyping(e.target)) {
+      if (e.key === 'Enter' && !mod && ed.getState().tool === 'crop' && ed.getState().crop && !isTyping(e.target) && !onControl(e)) {
         e.preventDefault();
         void ed.applyCrop();
         return;
@@ -417,13 +482,18 @@ export default function App() {
       } else if (e.key === 'Escape') {
         ed.canvas.discardActiveObject();
         ed.setTool('select');
-        setHelp(false);
-      } else if (e.key === ' ') {
+      } else if (e.key === 'Enter' && e.target === stageEl.current) {
+        e.preventDefault();
+        if (ed.getState().tool === 'select') ed.selectNext(e.shiftKey ? -1 : 1);
+        else ed.addAtCenter();
+      } else if (e.key === ' ' && !onControl(e)) {
         if (!e.repeat) ed.setSpace(true);
         e.preventDefault();
       } else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
-        void ed.switchPage(ed.getState().pageIndex + (e.key === 'ArrowLeft' ? -1 : 1));
+        const at = ed.getState().pageIndex;
+        const to = at + (e.key === 'ArrowLeft' ? -1 : 1);
+        void (e.shiftKey ? ed.movePage(at, to) : ed.switchPage(to));
       } else if (e.key.startsWith('Arrow')) {
         const s = e.shiftKey ? 10 : 1;
         const d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]!;
@@ -446,7 +516,7 @@ export default function App() {
       } else if (k === 'n') {
         ed.toggleNumbered();
       } else if (e.key === '?') {
-        setHelp((h) => !h);
+        setHelp(true);
       } else if (e.key === '\\') {
         setPanelOpen((o) => !o);
       } else if (TOOL_KEYS[k] && !e.shiftKey && !e.altKey) {
@@ -456,9 +526,11 @@ export default function App() {
     const up = (e: KeyboardEvent) => {
       if (e.key === ' ') ed.setSpace(false);
     };
+    window.addEventListener('pointerdown', pointer, true);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => {
+      window.removeEventListener('pointerdown', pointer, true);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
@@ -486,8 +558,20 @@ export default function App() {
       )}
       <div className="main">
         {ed && state && state.image && <PageStrip ed={ed} state={state} onCompare={() => setCompare(true)} toast={showToast} />}
-        <div className="stage" ref={stageEl} data-testid="stage">
+        <div
+          className="stage"
+          ref={stageEl}
+          data-testid="stage"
+          tabIndex={0}
+          role="application"
+          aria-label={state?.image ? tr(`편집 화면, 이미지 ${state.image.width}×${state.image.height}`, `Canvas, image ${state.image.width}×${state.image.height}`) : tr('편집 화면, 이미지 없음', 'Canvas, no image')}
+          aria-describedby="stage-keys"
+        >
+          <span id="stage-keys" hidden>
+            {tr('도구를 고르고 Enter를 누르면 화면 가운데에 표시를 추가합니다. 선택 도구에서는 Enter로 다음 표시를 고르고 방향키로 옮깁니다.', 'Pick a tool and press Enter to add a mark at the center. With the Select tool, Enter picks the next mark and the arrow keys move it.')}
+          </span>
           <canvas ref={canvasEl} />
+          {ed && state && <PropsBar ed={ed} state={state} toast={showToast} />}
           {state && !state.image && (
             <div className="empty">
               <div>
@@ -514,7 +598,7 @@ export default function App() {
             </div>
           )}
         </div>
-        {ed && state && panelOpen && <Panel ed={ed} state={state} width={panelW} setWidth={setPanelW} focusReq={focusIns} />}
+        {ed && state && panelOpen && <Panel ed={ed} state={state} width={panelW} setWidth={setPanelW} focusReq={focusIns} toast={showToast} />}
       </div>
       {ed && state && (
         <BottomBar
@@ -537,22 +621,35 @@ export default function App() {
           }
         />
       )}
-      {toast && (
-        <div className={`toast ${toast.kind ?? ''}`} role="status">
-          <span>{toast.text}</span>
-          {toast.actions?.map((a) => (
-            <button
-              key={a.label}
-              onClick={() => {
-                a.run();
-                setToast(null);
-              }}
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* always present: screen readers only announce changes inside an existing live region */}
+      <div role="status">
+        {toast && (
+          <div
+            className={`toast ${toast.kind ?? ''}`}
+            // stays while it is being read or its button is being reached, by pointer or by keyboard
+            onPointerEnter={() => clearTimeout(toastTimer.current)}
+            onPointerLeave={() => hideToastIn(2200)}
+            onFocus={() => clearTimeout(toastTimer.current)}
+            onBlur={() => hideToastIn(2200)}
+          >
+            <span>{toast.text}</span>
+            {toast.actions?.map((a) => (
+              <button
+                key={a.label}
+                onClick={() => {
+                  a.run();
+                  setToast(null);
+                }}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div aria-live="polite" className="sr-only">
+        {state && describeSelection(state)}
+      </div>
       {help && <Help onClose={() => setHelp(false)} />}
       {ed && recent && <RecentDialog ed={ed} onClose={() => setRecent(false)} toast={showToast} />}
       {compare && ed && state && state.pages.length > 1 && (() => {

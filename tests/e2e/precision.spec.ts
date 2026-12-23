@@ -264,7 +264,7 @@ test('number badge can be dragged away from its shape; kept in export, undo and 
   expect(await page.evaluate(() => (window as any).snapprompt.canvas.getObjects()[0].badgeOffset)).toEqual(off);
 });
 
-test('image stays put on screen when a selection wraps the toolbar to a second row', async ({ page }) => {
+test('selecting something moves neither the toolbar, the image nor the instruction list', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 720 });
   await dropPng(page);
   await page.keyboard.press('r');
@@ -272,11 +272,21 @@ test('image stays put on screen when a selection wraps the toolbar to a second r
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.locator('.upper-canvas').click({ position: { x: 5, y: 5 } });
-  const rowH = () => page.locator('.toolbar').evaluate((el) => el.getBoundingClientRect().height);
-  const h0 = await rowH();
+  const layout = async () => [
+    await page.locator('.toolbar').boundingBox(),
+    await page.getByTitle('메뉴').boundingBox(),
+    await page.getByTestId('stage').boundingBox(),
+    await page.getByTestId('instruction').boundingBox(),
+  ];
+  const l0 = await layout();
   const before = await toPage(page, 300, 300);
   await selectObject(page, 0);
-  await expect.poll(rowH).toBeGreaterThan(h0); // properties wrapped onto a second row
+  const bar = page.getByRole('toolbar', { name: '선택 개체 속성' });
+  await expect(bar).toBeVisible();
+  expect(await layout()).toEqual(l0);
+  // at fit zoom the bar leaves the whole image reachable
+  const b = (await bar.boundingBox())!;
+  expect(b.y + b.height).toBeLessThanOrEqual((await toPage(page, 0, 0)).y);
   await expect.poll(async () => Math.round((await toPage(page, 300, 300)).y)).toBe(Math.round(before.y));
   // dragging the selected shape right after selecting still moves it by the pointer delta
   const a = await toPage(page, 450, 300);
@@ -329,4 +339,21 @@ test('a drag whose moves were dropped (busy page) still draws the shape at the r
   expect(Math.abs(size[0] - 200) <= 2 && Math.abs(size[1] - 100) <= 2, `size ${size}`).toBe(true);
   await page.mouse.up();
   await expect(page.getByTestId('instruction')).toHaveCount(1);
+});
+
+test('everything to click is at least 24px, or spaced like it (WCAG 2.5.8)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await dropPng(page);
+  await page.keyboard.press('r');
+  await drag(page, [300, 300], [600, 500]);
+  await page.keyboard.press('Escape');
+  await selectObject(page, 0);
+  await expect(page.getByRole('toolbar', { name: '선택 개체 속성' })).toBeVisible();
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('button, select, input:not([type=color]), [draggable=true]')]
+      .filter((el) => el.offsetParent && !el.classList.contains('rm')) // .rm grows through ::after
+      .map((el) => ({ what: el.title || el.className, w: el.offsetWidth, h: el.offsetHeight }))
+      .filter((x) => x.w < 24 || x.h < 24),
+  );
+  expect(small).toEqual([]);
 });

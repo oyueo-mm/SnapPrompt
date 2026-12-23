@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { IRect } from "../core/crop";
 import type { Editor, Toast } from "../engine/editor";
 import { recognize } from "../ocr/ocr";
+import { Dialog } from './Dialog';
 
 /** OCR of one region (or the whole image), on this device. Result is editable before use. */
 export function OcrDialog({
@@ -49,15 +50,9 @@ export function OcrDialog({
     rect.w === ed.currentImage.width &&
     rect.h === ed.currentImage.height;
   return (
-    <div
-      className="help"
-      role="dialog"
-      aria-label={tr('텍스트 인식', 'Text recognition')}
-      onClick={onClose}
-    >
+    <Dialog label={tr('텍스트 인식', 'Text recognition')} onClose={onClose}>
       <div
         className="ocr"
-        onClick={(e) => e.stopPropagation()}
         data-testid="ocr-dialog"
       >
         {text === null && !err && (
@@ -125,6 +120,6 @@ export function OcrDialog({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

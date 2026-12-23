@@ -1,8 +1,8 @@
 import { tr } from '../core/lang';
 import { useEffect, useRef, useState } from 'react';
 import { displayNumbers, INTENTS } from '../core/instructions';
-import type { Intent } from '../core/types';
-import type { Editor, EditorState } from '../engine/editor';
+import type { Instruction, Intent } from '../core/types';
+import type { Editor, EditorState, Toast } from '../engine/editor';
 import { Icon } from './icons';
 import { Templates } from './Templates';
 
@@ -12,9 +12,10 @@ interface Props {
   width: number;
   setWidth: (w: number) => void;
   focusReq: { sid: string; n: number } | null;
+  toast: (t: Toast) => void;
 }
 
-export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
+export function Panel({ ed, state, width, setWidth, focusReq, toast }: Props) {
   const list = state.instructions;
   const nums = displayNumbers(list, state.numberOffset);
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
@@ -39,6 +40,15 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
     if (ins) refs.current.get(ins.id)?.scrollIntoView({ block: 'nearest' });
   }, [state.focusSid]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const remove = (ins: Instruction, n: number | null) => {
+    ed.removeInstruction(ins.id);
+    if (!ins.text.trim()) return; // nothing written is lost
+    toast({
+      text: n === null ? tr('완료한 지시를 삭제했습니다', 'Completed instruction deleted') : tr(`지시 ${n}번을 삭제했습니다`, `Instruction ${n} deleted`),
+      actions: [{ label: tr('실행 취소', 'Undo'), run: () => void ed.undo() }],
+    });
+  };
+
   const startResize = (e: React.PointerEvent) => {
     const x0 = e.clientX;
     const w0 = width;
@@ -53,7 +63,24 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
 
   return (
     <aside className="panel" style={{ width }} aria-label={tr('수정 지시사항', 'Instructions')}>
-      <div className="resizer" onPointerDown={startResize} role="separator" aria-orientation="vertical" title={tr('너비 조절', 'Resize')} />
+      <div
+        className="resizer"
+        onPointerDown={startResize}
+        role="separator"
+        aria-orientation="vertical"
+        aria-valuenow={width}
+        aria-valuemin={220}
+        aria-valuemax={720}
+        tabIndex={0}
+        title={tr('너비 조절', 'Resize')}
+        aria-label={tr('패널 너비 조절', 'Resize panel')}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          e.nativeEvent.stopPropagation(); // not a nudge of the selected mark
+          setWidth(Math.min(720, Math.max(220, width + (e.key === 'ArrowLeft' ? 20 : -20))));
+        }}
+      />
       <ol className="ins-list">
         {list.map((ins, i) => {
           const active = !!ins.objectId && ins.objectId === state.focusSid;
@@ -100,7 +127,7 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
                 aria-label={`${label} ${tr('종류', 'type')}`}
                 onChange={(e) => ed.setIntent(ins.id, (e.target.value || undefined) as Intent | undefined)}
               >
-                <option value="">·</option>
+                <option value="">{tr('종류', 'Type')}</option>
                 {INTENTS.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.label}
@@ -144,7 +171,7 @@ export function Panel({ ed, state, width, setWidth, focusReq }: Props) {
               >
                 <Icon name="check" size={14} />
               </button>
-              <button className="ib del" title={tr('삭제 (연결된 표시도 삭제)', 'Delete (also deletes its mark)')} aria-label={tr(`${label} 삭제`, `Delete ${label.toLowerCase()}`)} onClick={() => ed.removeInstruction(ins.id)}>
+              <button className="ib del" title={tr('삭제 (연결된 표시도 삭제)', 'Delete (also deletes its mark)')} aria-label={tr(`${label} 삭제`, `Delete ${label.toLowerCase()}`)} onClick={() => remove(ins, n)}>
                 <Icon name="close" size={14} />
               </button>
             </li>

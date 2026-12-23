@@ -1,7 +1,7 @@
 # Microsoft Store 등록 정보 — SnapPrompt Studio (9PNMVMKM6XL7)
 
-Partner Center 입력용 원문. 스크린샷: `screenshots/` (1920×1080, `screenshots.mjs`로 재생성). 스토어 로고: `store-logo-300.png` (`scripts/icons.mjs`로 재생성).
-이 문서는 0.1.1 **다음** 업데이트에 입력할 내용이다(Ctrl+Shift+1은 0.1.1부터 있음).
+Partner Center 입력용 원문. 스크린샷: 한국어 `screenshots/ko/`, 영어 `screenshots/en/` (1920×1080, `screenshots.mjs`로 재생성). 스토어 로고: `store-logo-300.png` (`scripts/icons.mjs`로 재생성).
+이 문서는 영어 화면이 든 0.1.3부터 입력할 내용이다.
 개인정보처리방침 URL: https://oyueo-mm.github.io/SnapPrompt/privacy.html · 지원 URL: https://github.com/oyueo-mm/SnapPrompt/issues · 웹사이트: https://oyueo-mm.github.io/SnapPrompt/
 
 ## 속성
@@ -32,6 +32,7 @@ SnapPrompt Studio는 화면을 캡처해 고칠 곳에 번호를 달고, 번호�
 • 번호는 순서를 바꾸거나 지워도 자동으로 다시 매겨집니다.
 • 간격과 크기를 픽셀로 재서 그대로 지시에 넣습니다.
 • 여러 스크린샷에 번호를 이어서 달고, 수정 전후를 겹쳐 비교합니다.
+• 끝난 지시는 체크해 두면 다음 복사에서 빠지고, 지난 작업은 최근 작업에서 다시 열 수 있습니다.
 • 이미지는 원본 해상도로 복사됩니다.
 
 내 화면은 내 PC에만
@@ -49,6 +50,8 @@ SnapPrompt Studio는 화면을 캡처해 고칠 곳에 번호를 달고, 번호�
 - 픽셀 단위 간격 측정과 색상 추출
 - 여러 스크린샷과 수정 전후 비교
 - 자주 쓰는 지시 문구 저장
+- 끝난 지시 체크와 최근 작업 다시 열기
+- 한국어와 영어 화면
 - 원본 해상도 PNG 저장
 - 회원가입 없이 내 PC에만 저장
 
@@ -86,6 +89,7 @@ Made for precise feedback
 • Numbers update by themselves when you reorder or delete instructions.
 • Measure spacing and size in pixels and add the value to an instruction.
 • Continue the numbering across several screenshots, and compare before and after.
+• Check off finished instructions to leave them out of the next copy, and reopen earlier work from the recent list.
 • Images are copied at their original resolution.
 
 Your screen stays on your PC
@@ -103,6 +107,8 @@ Uninstalling the app also deletes the work saved in it.
 - Pixel measurement and color picker
 - Multiple screenshots and before/after comparison
 - Saved instruction snippets
+- Check off finished instructions and reopen recent work
+- English and Korean interface
 - PNG export at original resolution
 - No account, everything stays on your PC
 

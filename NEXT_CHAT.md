@@ -4,7 +4,9 @@
 
 **최근 (12-15, PR #31):** 회전·선 두께 숫자 입력, 측정 CSS px 환산(`state.dpr`, prefs `dpr`), 지시문 머리말(`src/ui/HeaderDialog.tsx`, prefs `promptHeader`), 이미지 교체 메뉴, `npm run perf:large`, 데스크톱 단일 인스턴스. E2E 헬퍼는 `tests/e2e/helpers.ts`. 여러 개체 정렬·두 개체 간격(`src/core/align.ts`, `Editor.alignSelection`), OCR 엔진 오프라인 캐시(`public/sw.js` v2), 배지 드래그(`badgeOffset` 사용자 속성), 툴바 줄바꿈 시 화면 위치 보정(`Editor.resize` shiftY).
 
-**영어 화면 (12-23):** `src/core/lang.ts`의 `tr(ko, en)`. 언어는 페이지를 열 때 정함(`?lang=` → 저장한 선택 `sp.lang` → 브라우저 언어 목록에 한국어가 있으면 한국어, 없으면 영어). 메뉴에서 바꾸면 저장 후 새로 고침. 데스크톱은 편집기가 `set_language`로 트레이·오류 문구 언어를 알림(`lang.rs`). 단위·E2E 테스트는 ko-KR 고정, 영어는 `tests/e2e/language.spec.ts`·`lang.test.ts`. 스토어 영어 스크린샷은 아직 한국어 화면.
+**UX 점검 (12-23):** 기준은 `docs/UX.md`. 드롭다운은 `src/ui/Menu.tsx`, 선택 속성·자르기 줄은 캔버스 위에 겹치는 `src/ui/PropsBar.tsx`(화면 맞춤은 위쪽 40px를 비움), 빈 지시 안내는 `blankMarks` + `App.copyAll`.
+
+**영어 화면 (12-23):** `src/core/lang.ts`의 `tr(ko, en)`. 언어는 페이지를 열 때 정함(`?lang=` → 저장한 선택 `sp.lang` → 브라우저 언어 목록에 한국어가 있으면 한국어, 없으면 영어). 메뉴에서 바꾸면 저장 후 새로 고침. 데스크톱은 편집기가 `set_language`로 트레이·오류 문구 언어를 알림(`lang.rs`). 단위·E2E 테스트는 ko-KR 고정, 영어는 `tests/e2e/language.spec.ts`·`lang.test.ts`.
 
 **편의 기능 (12-23):** 최근 작업(메뉴 > 새 작업이 현재 작업을 보관, 메뉴/빈 화면 > 최근 작업에서 다시 열기; `src/storage/recent.ts`, IndexedDB `recent`·`recent.<id>`, 최대 12개, 예시 작업은 보관 안 함). 지시 완료 체크(`Instruction.done`, 번호·복사·내보내기에서 제외, 표시는 `visible:false`; 번호는 `pending()` 기준). 이미지 교체 + 완료 체크로 다음 라운드만 다시 보내는 흐름.
 
@@ -20,9 +22,13 @@
 
 **홍보 준비 (12-23):** 첫 화면 "예시로 해보기"(`src/ui/sample.ts`, 첫 실제 이미지가 예시를 대체), 공유 미리보기(`public/og.png`, `index.html` 메타), 메뉴 > 의견 보내기(`.github/ISSUE_TEMPLATE/feedback.yml`), 640px 이하 세로 배치.
 
-**소개 자료 (12-23):** 아이콘은 `scripts/icons.mjs`, 스토어 스크린샷·README GIF는 `desktop/store/screenshots.mjs`로 다시 만든다(화면이 바뀌면 재실행). 스토어 문구 `desktop/store/listing.md`는 0.1.1 다음 업데이트용.
+**소개 자료 (12-23):** 아이콘은 `scripts/icons.mjs`, 스토어 스크린샷(ko·en)·README GIF(ko·en)·공유 미리보기 `og.png`는 `desktop/store/screenshots.mjs`로 다시 만든다(화면이 바뀌면 재실행, 한글 글꼴 필요). 영어 소개는 `README.en.md`. 스토어 문구 `desktop/store/listing.md`는 0.1.3부터.
 
 **이전:** 데스크톱 영역 캡처 오버레이(`overlay.html`, `src/overlay/`), 단축키 변경·모니터 설정(`desktop/src-tauri/src/settings.rs`, `src/ui/CaptureMenu.tsx`), AgentDock ACK(0.8.0) 호환, OCR(`src/ocr/`, `src/ui/Ocr.tsx`, 데이터는 `scripts/copy-ocr.mjs`). 설치·서명(MSIX)은 별도 스레드 담당.
+
+**저장 (12-23):** 자동 저장은 `src/storage/doc.ts`(`loadDoc`·`saveDoc`·`saveOnExit`, 창 사이 충돌은 최근 작업으로 이동), IndexedDB는 연결 하나를 유지(`idbRun`). 편집 내용이 바뀔 때만 저장. 관련 시험 `tests/e2e/safety.spec.ts`.
+
+**접근성 (12-23):** 새 대화상자는 `Dialog`로 감싸고 처음 포커스는 `data-autofocus`(React `autoFocus`는 닫을 때 포커스 복귀를 깨뜨림). 흰 글자 바탕은 `--*-fill` 색 변수. 캔버스에 포커스하고 Enter로 표시 추가(`Editor.addAtCenter`).
 
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 

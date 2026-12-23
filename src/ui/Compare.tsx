@@ -2,6 +2,7 @@ import { count, tr } from '../core/lang';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { changedRegions, diffMask, type Box } from '../core/diff';
 import './compare.css';
+import { Dialog } from './Dialog';
 
 type Img = CanvasImageSource & { width: number; height: number };
 type Mode = 'slider' | 'overlay' | 'diff';
@@ -85,17 +86,6 @@ export function Compare({ before, after, beforeLabel = tr('이전', 'Before'), a
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
-
   // layout: scale + origin of the image area inside the canvas (CSS px)
   const fit = useMemo(() => {
     if (!size.w || !size.h || !W || !H) return null;
@@ -170,10 +160,10 @@ export function Compare({ before, after, beforeLabel = tr('이전', 'Before'), a
   ];
 
   return (
-    <div className="cmp" role="dialog" aria-label={tr('전후 비교', 'Before and after')}>
+    <Dialog className="cmp" label={tr('전후 비교', 'Before and after')} onClose={onClose}>
       <div className="cmp-bar">
         {modes.map(([m, label]) => (
-          <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
+          <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>
             {label}
           </button>
         ))}
@@ -204,6 +194,12 @@ export function Compare({ before, after, beforeLabel = tr('이전', 'Before'), a
           ref={canvasRef}
           className={mode === 'slider' ? '' : 'nocur'}
           tabIndex={mode === 'slider' ? 0 : -1}
+          role="slider"
+          aria-label={tr('이전·이후 경계 위치', 'Divider between before and after')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(split * 100)}
+          aria-hidden={mode !== 'slider'}
           onPointerDown={(e) => {
             if (mode !== 'slider') return;
             dragging.current = true;
@@ -226,6 +222,6 @@ export function Compare({ before, after, beforeLabel = tr('이전', 'Before'), a
           }}
         />
       </div>
-    </div>
+    </Dialog>
   );
 }
