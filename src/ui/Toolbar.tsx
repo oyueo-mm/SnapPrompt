@@ -1,4 +1,4 @@
-import { type Lang, lang, tr } from '../core/lang';
+import { count, type Lang, lang, tr } from '../core/lang';
 import { useRef, useState } from 'react';
 import type { Tool } from '../core/types';
 import type { Editor, EditorState, Toast } from '../engine/editor';
@@ -358,7 +358,14 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onLang, onHelp, pa
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (f) importProject(ed, f).catch((err) => toast({ text: String(err.message ?? err), kind: 'error' }));
+          if (!f) return;
+          importProject(ed, f).then(
+            ({ kept, lost }) => {
+              if (lost) toast({ text: tr(`이미지 ${lost}장을 읽지 못했습니다. 표시와 지시는 열었습니다`, `${count(lost, 'image')} could not be read. The marks and instructions were opened`), kind: 'warn' });
+              else if (kept) toast({ text: tr('프로젝트를 열었습니다. 이전 작업은 최근 작업에 보관했습니다', 'Project opened. The previous work is in Recent work'), kind: 'ok' });
+            },
+            (err) => toast({ text: String(err.message ?? err), kind: 'error' }),
+          );
         }}
       />
       <input

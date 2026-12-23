@@ -1,9 +1,10 @@
-import { type Lang, lang, tr } from './core/lang';
+import { count, type Lang, lang, tr } from './core/lang';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { type CopyPrefs, fromLink, normalize, pasteHint, prefsKey, resolveMode } from './core/targets';
 import type { Style, Tool } from './core/types';
 import { Editor, type Toast } from './engine/editor';
-import { describeSaveError, idbGet, idbSet, prefs, requestPersist } from './storage/db';
+import { describeSaveError, idbSet, prefs, requestPersist } from './storage/db';
+import { loadDoc, saveDoc, saveOnExit } from './storage/doc';
 import { copy, exportProject } from './ui/actions';
 import { parseLink } from './core/agentdock';
 import { normalizeDpr } from './core/instructions';
@@ -90,13 +91,20 @@ export default function App() {
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let dirty = false;
     let failed = false;
+    let toldMoved = false;
     let ready = false; // never overwrite the saved doc before it has been restored
-    const save = async () => {
+    let saving: Promise<void> = Promise.resolve();
+    const save = () => (saving = saving.then(write));
+    const write = async () => {
       clearTimeout(saveTimer);
       if (!dirty || !ready) return;
       dirty = false;
       try {
-        await idbSet('doc', e.serialize());
+        const moved = await saveDoc(e.serialize());
+        if (moved && !toldMoved) {
+          toldMoved = true;
+          showToast({ text: tr('다른 창에서 저장한 작업을 최근 작업에 보관했습니다', 'Work saved from another window was moved to Recent work') });
+        }
         if (failed) showToast({ text: tr('자동 저장이 다시 동작합니다', 'Autosave is working again'), kind: 'ok' });
         failed = false;
         setSaveError(null);
@@ -125,9 +133,19 @@ export default function App() {
       saveTimer = setTimeout(() => void save(), 400);
     };
     const flush = () => {
-      if (document.visibilityState === 'hidden') void save();
+      e.flush(); // text typed in the last moments is not committed yet
+      if (dirty && ready) void saveOnExit(e.serialize()).catch(() => {});
+      void save();
     };
-    document.addEventListener('visibilitychange', flush);
+    // only while autosave is failing: closing now would lose the work, so let the browser ask first
+    const confirmLeave = (ev: BeforeUnloadEvent) => {
+      if (failed && dirty) ev.preventDefault();
+    };
+    window.addEventListener('beforeunload', confirmLeave);
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', flush);
     let stageTop: number | null = null;
     const ro = new ResizeObserver(([entry]) => {
@@ -137,11 +155,16 @@ export default function App() {
       stageTop = top;
     });
     ro.observe(stageEl.current!);
-    void idbGet<any>('doc')
+    void loadDoc()
       .then(async (doc) => {
-        if (doc?.pages || doc?.objects) {
+        if (doc && ('pages' in doc || 'objects' in doc)) {
           try {
-            await e.hydrate(doc);
+            const lost = await e.hydrate(doc);
+            dirty = false; // just read from disk: opening a second window must not count as an edit
+            if (lost) {
+              await idbSet(`doc.broken.${Date.now()}`, doc).catch(() => {});
+              showToast({ text: tr(`자동 저장본에서 이미지 ${lost}장을 읽지 못했습니다. 표시와 지시는 복원했습니다`, `${count(lost, 'image')} in the autosaved work could not be read. The marks and instructions were restored`), kind: 'warn' });
+            }
           } catch {
             // keep the unreadable copy aside instead of overwriting it with an empty document
             await idbSet(`doc.broken.${Date.now()}`, doc).catch(() => {});
@@ -161,8 +184,9 @@ export default function App() {
     return () => {
       ro.disconnect();
       clearTimeout(saveTimer);
-      document.removeEventListener('visibilitychange', flush);
+      document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', confirmLeave);
       e.dispose();
     };
   }, [showToast]);

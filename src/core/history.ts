@@ -10,6 +10,10 @@ export class History<T> {
   get value(): T {
     return this.current;
   }
+  /** Every snapshot that can still be reached. */
+  all(): T[] {
+    return [...this.past, this.current, ...this.future];
+  }
   get canUndo(): boolean {
     return this.past.length > 0;
   }
