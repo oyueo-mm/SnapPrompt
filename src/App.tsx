@@ -7,7 +7,7 @@ import { describeSaveError, idbSet, prefs, requestPersist } from './storage/db';
 import { loadDoc, saveDoc, saveOnExit } from './storage/doc';
 import { copy, exportProject } from './ui/actions';
 import { parseLink } from './core/agentdock';
-import { normalizeDpr } from './core/instructions';
+import { blankMarks, normalizeDpr } from './core/instructions';
 import { opener, sendToAgentDock } from './ui/agentdock';
 import { BottomBar } from './ui/BottomBar';
 import { Help } from './ui/Help';
@@ -63,10 +63,13 @@ export default function App() {
   const [focusIns, setFocusIns] = useState<{ sid: string; n: number } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const hideToastIn = (ms: number) => {
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
+  };
   const showToast = useCallback((t: Toast) => {
     setToast(t);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), t.actions ? 8000 : t.kind === 'error' ? 6000 : 2200);
+    hideToastIn(t.actions ? 8000 : t.kind === 'error' ? 6000 : Math.min(6000, Math.max(2200, 1000 + t.text.length * 60)));
   }, []);
 
   /** Writes pending edits now; false when they could not be saved. */
@@ -362,7 +365,26 @@ export default function App() {
     if (!ed) return;
     const rev = ed.getState().revision;
     setCopiedRev(null);
-    if (await copy(ed, copyMode, showToast, pasteHint(copyPrefs.target, /Windows/.test(navigator.userAgent)))) setCopiedRev(rev);
+    const blank = blankMarks(ed.allPages().map((p) => p.page.instructions));
+    const report = (t: Toast) => {
+      if (t.kind !== 'ok' || copyMode === 'image' || !blank.length) return showToast(t);
+      const { page, sid } = blank[0];
+      const nums = blank.map((b) => b.n).join(', ');
+      showToast({
+        ...t,
+        text: `${t.text} · ${tr(`${nums}번은 지시가 비어 있음`, `No instruction written for ${nums}`)}`,
+        actions: [
+          {
+            label: tr('지시 입력', 'Write it'),
+            run: () => {
+              setPanelOpen(true);
+              void ed.switchPage(page).then(() => setFocusIns({ sid, n: Date.now() }));
+            },
+          },
+        ],
+      });
+    };
+    if (await copy(ed, copyMode, report, pasteHint(copyPrefs.target, /Windows/.test(navigator.userAgent)))) setCopiedRev(rev);
   }, [ed, copyMode, showToast, copyPrefs.target]);
   copyAllRef.current = copyAll;
 
@@ -540,7 +562,7 @@ export default function App() {
             </div>
           )}
         </div>
-        {ed && state && panelOpen && <Panel ed={ed} state={state} width={panelW} setWidth={setPanelW} focusReq={focusIns} />}
+        {ed && state && panelOpen && <Panel ed={ed} state={state} width={panelW} setWidth={setPanelW} focusReq={focusIns} toast={showToast} />}
       </div>
       {ed && state && (
         <BottomBar
@@ -564,7 +586,13 @@ export default function App() {
         />
       )}
       {toast && (
-        <div className={`toast ${toast.kind ?? ''}`} role="status">
+        <div
+          className={`toast ${toast.kind ?? ''}`}
+          role="status"
+          // stays while it is being read or its button is being reached
+          onPointerEnter={() => clearTimeout(toastTimer.current)}
+          onPointerLeave={() => hideToastIn(2200)}
+        >
           <span>{toast.text}</span>
           {toast.actions?.map((a) => (
             <button
