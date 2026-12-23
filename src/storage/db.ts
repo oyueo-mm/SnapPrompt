@@ -5,30 +5,59 @@ const DB = 'snapprompt';
 const STORE = 'kv';
 
 function open(): Promise<IDBDatabase> {
-  return new Promise((res, rej) => {
+  // one connection is kept: the save fired while the page is closing has no time to open a new one
+  conn ??= new Promise<IDBDatabase>((res, rej) => {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-}
-
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open();
-  return new Promise((res, rej) => {
-    const t = db.transaction(STORE, mode);
-    const req = fn(t.objectStore(STORE));
-    t.oncomplete = () => {
-      db.close();
-      res(req.result);
+    r.onsuccess = () => {
+      const db = r.result;
+      db.onversionchange = () => {
+        db.close();
+        conn = null;
+      };
+      db.onclose = () => (conn = null);
+      res(db);
     };
-    t.onerror = () => rej(t.error);
+    r.onerror = () => rej(r.error);
+  }).catch((err) => {
+    conn = null;
+    throw err;
+  });
+  return conn;
+}
+let conn: Promise<IDBDatabase> | null = null;
+
+/**
+ * Runs `body` in one transaction, so its reads and writes are all kept or all dropped, and other
+ * windows cannot write in between. Resolves with the last value given to `out` once it is on disk.
+ */
+export async function idbRun<T>(mode: IDBTransactionMode, body: (s: IDBObjectStore, out: (v: T) => void) => void): Promise<T | undefined> {
+  const begin = async () => (await open()).transaction(STORE, mode);
+  const t = await begin().catch((err) => {
+    if ((err as DOMException)?.name !== 'InvalidStateError') throw err;
+    conn = null; // the browser closed the kept connection: open a new one
+    return begin();
+  });
+  return new Promise((res, rej) => {
+    let value: T | undefined;
+    t.oncomplete = () => res(value);
+    // running out of space is reported while committing: only `abort` fires then, not `error`
+    t.onabort = () => rej(t.error ?? new DOMException('Transaction aborted', 'AbortError'));
+    try {
+      body(t.objectStore(STORE), (v) => (value = v));
+    } catch (err) {
+      rej(err);
+      t.abort();
+    }
   });
 }
 
-export const idbGet = <T>(key: string) => tx<T | undefined>('readonly', (s) => s.get(key) as IDBRequest<T | undefined>);
-export const idbSet = (key: string, value: unknown) => tx('readwrite', (s) => s.put(value, key));
-export const idbDel = (key: string) => tx('readwrite', (s) => s.delete(key));
+export const idbGet = <T>(key: string) =>
+  idbRun<T>('readonly', (s, out) => {
+    const r = s.get(key);
+    r.onsuccess = () => out(r.result as T);
+  });
+export const idbSet = (key: string, value: unknown) => idbRun<void>('readwrite', (s) => void s.put(value, key));
 
 /** Human-readable reason for a failed autosave, with storage usage when available. */
 export async function describeSaveError(err: unknown): Promise<string> {

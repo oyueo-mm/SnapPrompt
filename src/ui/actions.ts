@@ -1,7 +1,8 @@
 import { tr } from '../core/lang';
 import { COMPOSITE_POSITION_NOTE, guideLines, itemText, pending, toMarkdownPages } from '../core/instructions';
 import type { CopyMode } from '../core/types';
-import type { Editor, Toast } from '../engine/editor';
+import type { Editor, LegacyDoc, SavedDoc, Toast } from '../engine/editor';
+import { archiveCurrent } from '../storage/recent';
 import { download, writeClipboard } from '../export/clipboard';
 import { composite, stack, toBlob } from '../export/composite';
 import { CanvasTooLarge, canvasFits, stackSize } from '../core/layout';
@@ -232,14 +233,31 @@ export async function exportProject(ed: Editor) {
 const fromDataUrl = async (u: string) => (await fetch(u)).blob();
 
 export async function importProject(ed: Editor, f: File) {
-  const data = JSON.parse(await f.text());
+  let data;
+  try {
+    data = JSON.parse(await f.text());
+  } catch {
+    /* not JSON: same message as below */
+  }
   if (data?.app !== 'snapprompt') throw new Error(tr('SnapPrompt 프로젝트 파일이 아닙니다', 'This is not a SnapPrompt project file'));
   if (data.version === 2) {
     const images = await Promise.all((data.images ?? []).map(async (im: any) => ({ id: im.id, blob: await fromDataUrl(im.dataUrl) })));
     const pages = (data.pages ?? []).map((p: any) => ({ ...p, objects: JSON.stringify(p.objects ?? []) }));
-    await ed.hydrate({ version: 2, images, pages, pageIndex: data.pageIndex ?? 0 });
+    return replaceWork(ed, { version: 2, images, pages, pageIndex: data.pageIndex ?? 0 });
   } else {
     const image = data.image ? { id: data.image.id, blob: await fromDataUrl(data.image.dataUrl) } : null;
-    await ed.hydrate({ image, objects: JSON.stringify(data.objects ?? []), instructions: data.instructions ?? [] });
+    return replaceWork(ed, { image, objects: JSON.stringify(data.objects ?? []), instructions: data.instructions ?? [] });
   }
+}
+
+/** Opening a file starts a new undo history, so the current work must be in the recent list first. */
+async function replaceWork(ed: Editor, doc: SavedDoc | LegacyDoc): Promise<{ kept: boolean; lost: number }> {
+  let kept: string | null;
+  try {
+    kept = await archiveCurrent(ed);
+  } catch {
+    throw new Error(tr('지금 작업을 최근 작업에 보관하지 못해 파일을 열지 않았습니다. 먼저 프로젝트 파일로 저장한 뒤 새 작업에서 여세요', 'The file was not opened because the current work could not be kept in Recent work. Save it as a project file, choose New work, then open the file'));
+  }
+  const lost = await ed.hydrate(doc);
+  return { kept: !!kept, lost };
 }
