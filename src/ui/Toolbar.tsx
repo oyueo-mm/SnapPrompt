@@ -13,6 +13,7 @@ import type { IRect } from '../core/crop';
 import { CaptureMenu } from './CaptureMenu';
 import { isDesktop } from '../pwa/desktop';
 import { Icon } from './icons';
+import { Menu } from './Menu';
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'select', label: tr('선택', 'Select'), key: 'V' },
@@ -67,7 +68,6 @@ interface Props {
 const FEEDBACK_URL = 'https://github.com/oyueo-mm/SnapPrompt/issues/new/choose';
 
 export function Toolbar({ ed, state, onOpen, theme, setTheme, onLang, onHelp, panelOpen, togglePanel, toast, clipWatch, setClipWatch, onNewWork, onRecent }: Props) {
-  const [menu, setMenu] = useState(false);
   const [ocr, setOcr] = useState<IRect | null>(null);
   const [headerEdit, setHeaderEdit] = useState(false);
   const [sensitive, setSensitive] = useState(false);
@@ -281,75 +281,79 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onLang, onHelp, pa
       <button className={`ib ${panelOpen ? 'on' : ''}`} title={tr('지시사항 패널 (\\)', 'Instructions panel (\\)')} onClick={togglePanel}>
         <Icon name="panel" />
       </button>
-      <div className="menu-wrap">
-        <button className="ib" title={tr('메뉴', 'Menu')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
-          <Icon name="more" />
+      <Menu icon="more" title={tr('메뉴', 'Menu')}>
+        <div role="group" aria-label={tr('작업', 'Work')}>
+          <button role="menuitem" onClick={onNewWork} data-testid="menu-new">
+            {tr('새 작업', 'New work')}
+          </button>
+          <button role="menuitem" onClick={onRecent} data-testid="menu-recent">
+            {tr('최근 작업…', 'Recent work…')}
+          </button>
+          <button role="menuitem" onClick={() => projInput.current?.click()}>
+            {tr('프로젝트 파일 열기…', 'Open project file…')}
+          </button>
+          <button role="menuitem" onClick={() => void exportProject(ed)}>
+            {tr('프로젝트 파일 저장', 'Save project file')}
+          </button>
+        </div>
+        <hr />
+        <div role="group" aria-label={tr('이미지', 'Image')}>
+          <button role="menuitem" disabled={!state.image} onClick={() => replaceInput.current?.click()} title={tr('새 캡처로 바꾸고 표시·지시는 그대로 둡니다', 'Swaps in a new screenshot and keeps the marks and instructions')} data-testid="menu-replace">
+            {tr('이미지 교체 (표시 유지)…', 'Replace image (keep marks)…')}
+          </button>
+          <button role="menuitem" disabled={!state.image} onClick={() => setSensitive(true)} data-testid="menu-sensitive" title={tr('이메일·전화번호·주민/카드 번호·API 키를 글자 인식으로 찾아 가리기를 제안합니다 (이 기기에서만)', 'Finds emails, phone numbers, ID and card numbers, and API keys by text recognition and offers to redact them (on this device only)')}>
+            {tr('민감 정보 찾아 가리기…', 'Find and redact sensitive info…')}
+          </button>
+          <button role="menuitem" disabled={!state.image} onClick={() => setOcr(wholeImage())} data-testid="menu-ocr">
+            {tr('텍스트 인식 (이미지 전체)…', 'Recognize text (whole image)…')}
+          </button>
+        </div>
+        <hr />
+        <div role="group" aria-label={tr('내보내기', 'Export')}>
+          <button role="menuitem" disabled={!state.image} onClick={() => void copyOriginal(ed, toast)}>
+            {tr('원본 이미지 복사', 'Copy original image')}
+          </button>
+          <button role="menuitem" disabled={!state.image} onClick={() => void savePng(ed, toast, true)}>
+            {tr('지시문 포함 PNG 저장', 'Save PNG with instructions')}
+          </button>
+          <button role="menuitem" onClick={() => setHeaderEdit(true)} data-testid="menu-header">
+            {tr('지시문 설정 (머리말·위치·안내)…', 'Prompt settings (opening line, positions, notes)…')}
+          </button>
+        </div>
+        <hr />
+        <button
+          role="menuitemcheckbox"
+          aria-checked={clipWatch}
+          title={tr('창으로 돌아올 때 클립보드의 새 스크린샷을 자동으로 추가합니다 (브라우저 권한 필요)', 'Adds a new screenshot from the clipboard when you return to this window (needs browser permission)')}
+          onClick={() => setClipWatch(!clipWatch)}
+        >
+          {clipWatch ? '☑ ' : '☐ '}
+          {tr('창 복귀 시 클립보드 이미지 가져오기', 'Import clipboard image on return')}
         </button>
-        {menu && (
-          <div className="menu" role="menu" onClick={() => setMenu(false)}>
-            <button role="menuitem" disabled={!state.image} onClick={() => void copyOriginal(ed, toast)}>
-              {tr('원본 이미지 복사', 'Copy original image')}
+        <div className="seg" role="group" aria-label={tr('테마', 'Theme')}>
+          <span className="muted">{tr('테마', 'Theme')}</span>
+          {(['system', 'light', 'dark'] as const).map((t) => (
+            <button role="menuitemradio" aria-checked={theme === t} key={t} onClick={() => setTheme(t)}>
+              {{ system: tr('시스템', 'System'), light: tr('라이트', 'Light'), dark: tr('다크', 'Dark') }[t]}
             </button>
-            <button role="menuitem" disabled={!state.image} onClick={() => void savePng(ed, toast, true)}>
-              {tr('지시문 포함 PNG 저장', 'Save PNG with instructions')}
+          ))}
+        </div>
+        <div className="seg" role="group" aria-label={tr('언어', 'Language')}>
+          <span className="muted">{tr('언어', 'Language')}</span>
+          {([['ko', '한국어'], ['en', 'English']] as const).map(([l, name]) => (
+            <button role="menuitemradio" aria-checked={lang === l} key={l} lang={l} onClick={() => onLang(l)}>
+              {name}
             </button>
-            <button role="menuitem" disabled={!state.image} onClick={() => replaceInput.current?.click()} title={tr('새 캡처로 바꾸고 표시·지시는 그대로 둡니다', 'Swaps in a new screenshot and keeps the marks and instructions')} data-testid="menu-replace">
-              {tr('이미지 교체 (표시 유지)', 'Replace image (keep marks)')}
-            </button>
-            <button role="menuitem" onClick={() => setHeaderEdit(true)} data-testid="menu-header">
-              {tr('지시문 설정 (머리말·위치·안내)…', 'Prompt settings (opening line, positions, notes)…')}
-            </button>
-            <button role="menuitem" disabled={!state.image} onClick={() => setOcr(wholeImage())} data-testid="menu-ocr">
-              {tr('텍스트 인식 (이미지 전체)', 'Recognize text (whole image)')}
-            </button>
-            <button role="menuitem" disabled={!state.image} onClick={() => setSensitive(true)} data-testid="menu-sensitive" title={tr('이메일·전화번호·주민/카드 번호·API 키를 글자 인식으로 찾아 가리기를 제안합니다 (이 기기에서만)', 'Finds emails, phone numbers, ID and card numbers, and API keys by text recognition and offers to redact them (on this device only)')}>
-              {tr('민감 정보 찾아 가리기…', 'Find and redact sensitive info…')}
-            </button>
-            <button role="menuitem" onClick={() => void exportProject(ed)}>
-              {tr('프로젝트 파일 저장', 'Save project file')}
-            </button>
-            <button role="menuitem" onClick={() => projInput.current?.click()}>
-              {tr('프로젝트 파일 열기', 'Open project file')}
-            </button>
-            <button role="menuitem" onClick={onNewWork} data-testid="menu-new">
-              {tr('새 작업', 'New work')}
-            </button>
-            <button role="menuitem" onClick={onRecent} data-testid="menu-recent">
-              {tr('최근 작업…', 'Recent work…')}
-            </button>
-            <button
-              role="menuitemcheckbox"
-              aria-checked={clipWatch}
-              title={tr('창으로 돌아올 때 클립보드의 새 스크린샷을 자동으로 추가합니다 (브라우저 권한 필요)', 'Adds a new screenshot from the clipboard when you return to this window (needs browser permission)')}
-              onClick={() => setClipWatch(!clipWatch)}
-            >
-              {clipWatch ? '☑ ' : '☐ '}
-              {tr('창 복귀 시 클립보드 이미지 가져오기', 'Import clipboard image on return')}
-            </button>
-            <hr />
-            {(['system', 'light', 'dark'] as const).map((t) => (
-              <button role="menuitemradio" aria-checked={theme === t} key={t} onClick={() => setTheme(t)}>
-                {theme === t ? '● ' : '○ '}
-                {{ system: tr('시스템 테마', 'System theme'), light: tr('라이트', 'Light'), dark: tr('다크', 'Dark') }[t]}
-              </button>
-            ))}
-            <hr />
-            {([['ko', '한국어'], ['en', 'English']] as const).map(([l, name]) => (
-              <button role="menuitemradio" aria-checked={lang === l} key={l} lang={l} onClick={() => onLang(l)}>
-                {lang === l ? '● ' : '○ '}
-                {name}
-              </button>
-            ))}
-            <hr />
-            <button role="menuitem" onClick={onHelp}>
-              {tr('단축키 및 도움말 (?)', 'Shortcuts and help (?)')}
-            </button>
-            <button role="menuitem" onClick={() => window.open(FEEDBACK_URL, '_blank', 'noopener')}>
-              {tr('의견 보내기 (GitHub)', 'Send feedback (GitHub)')}
-            </button>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+        <hr />
+        <button role="menuitem" onClick={onHelp}>
+          {tr('단축키 및 도움말', 'Shortcuts and help')} <span className="muted">?</span>
+        </button>
+        <button role="menuitem" onClick={() => window.open(FEEDBACK_URL, '_blank', 'noopener')}>
+          {tr('의견 보내기 (GitHub)', 'Send feedback (GitHub)')}
+        </button>
+      </Menu>
       <input
         ref={projInput}
         type="file"

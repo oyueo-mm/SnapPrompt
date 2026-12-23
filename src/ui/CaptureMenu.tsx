@@ -3,35 +3,29 @@ import { useEffect, useState } from 'react';
 import { accelLabel, accelProblem, fromKeyEvent } from '../core/hotkey';
 import type { Toast } from '../engine/editor';
 import { captureNow, type CaptureSettings, DEFAULT_CAPTURE, duplicateKeys, getCaptureSettings, setCaptureSettings } from '../pwa/desktop';
-import { Icon } from './icons';
+import { Menu } from './Menu';
 
 /** Desktop app only: capture commands and the capture settings (shortcuts, monitors). */
 export function CaptureMenu({ toast }: { toast: (t: Toast) => void }) {
-  const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [cur, setCur] = useState<CaptureSettings | null>(null);
   useEffect(() => {
     void getCaptureSettings().then(setCur);
   }, []);
   return (
-    <div className="menu-wrap">
-      <button className="ib" title={tr('화면 캡처', 'Screen capture')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="capture-menu">
-        <Icon name="capture" />
-      </button>
-      {open && (
-        <div className="menu left" role="menu" onClick={() => setOpen(false)}>
-          <button role="menuitem" onClick={() => captureNow(true)}>
-            {tr('영역 캡처', 'Capture area')} {cur?.area ? <span className="muted">{accelLabel(cur.area)}</span> : null}
-          </button>
-          <button role="menuitem" onClick={() => captureNow(false)}>
-            {tr('전체 화면 캡처', 'Capture full screen')} {cur?.full ? <span className="muted">{accelLabel(cur.full)}</span> : null}
-          </button>
-          <hr />
-          <button role="menuitem" onClick={() => setDialog(true)}>
-            {tr('캡처 설정…', 'Capture settings…')}
-          </button>
-        </div>
-      )}
+    <>
+      <Menu icon="capture" title={tr('화면 캡처', 'Screen capture')} side="left" testid="capture-menu">
+        <button role="menuitem" onClick={() => captureNow(true)}>
+          {tr('영역 캡처', 'Capture area')} {cur?.area ? <span className="muted">{accelLabel(cur.area)}</span> : null}
+        </button>
+        <button role="menuitem" onClick={() => captureNow(false)}>
+          {tr('전체 화면 캡처', 'Capture full screen')} {cur?.full ? <span className="muted">{accelLabel(cur.full)}</span> : null}
+        </button>
+        <hr />
+        <button role="menuitem" onClick={() => setDialog(true)}>
+          {tr('캡처 설정…', 'Capture settings…')}
+        </button>
+      </Menu>
       {dialog && cur && (
         <CaptureSettingsDialog
           initial={cur}
@@ -43,7 +37,7 @@ export function CaptureMenu({ toast }: { toast: (t: Toast) => void }) {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
