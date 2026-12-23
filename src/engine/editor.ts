@@ -760,7 +760,7 @@ export class Editor {
   // ---------- view ----------
   /**
    * `shiftY`: how far the stage's top edge moved on screen (e.g. the toolbar wrapped to a second
-   * row when a selection showed its properties). The view is panned back so the image stays put.
+   * row in a narrower window). The view is panned back so the image stays put.
    */
   resize(w: number, h: number, shiftY = 0) {
     this.canvas.setDimensions({ width: w, height: h });
@@ -773,10 +773,11 @@ export class Editor {
     const img = this.currentImage;
     if (!img) return;
     const pad = 24;
+    const top = 40; // room for the properties of a selection (.propsbar)
     const W = this.canvas.width;
     const H = this.canvas.height;
-    const z = Math.min((W - pad * 2) / img.width, (H - pad * 2) / img.height, 1);
-    this.canvas.setViewportTransform([z, 0, 0, z, (W - img.width * z) / 2, (H - img.height * z) / 2]);
+    const z = Math.min((W - pad * 2) / img.width, (H - top - pad) / img.height, 1);
+    this.canvas.setViewportTransform([z, 0, 0, z, (W - img.width * z) / 2, top + (H - top - pad - img.height * z) / 2]);
     this.set({ zoom: z });
   }
 
