@@ -46,15 +46,16 @@ export function PageStrip({ ed, state, onCompare, toast }: Props) {
             >
               <button
                 className="thumb"
-                title={`${label}${p.count ? ` · ${tr('지시', 'instructions')} ${first}–${first + p.count - 1}` : ''} (Alt+←/→)`}
+                title={`${label}${p.count ? ` · ${tr('지시', 'instructions')} ${first}–${first + p.count - 1}` : ''} (Alt+←/→, ${tr('순서 변경', 'reorder')} Alt+Shift+←/→)`}
                 aria-label={label}
                 aria-current={i === state.pageIndex}
                 onClick={() => void ed.switchPage(i)}
               >
                 {img ? <img src={img.url} alt="" draggable={false} /> : <span className="muted">{tr('비어 있음', 'Empty')}</span>}
-                <span className="idx">{i + 1}</span>
-                {p.count > 0 && <span className="cnt">{p.count}</span>}
               </button>
+              {/* beside the button, not in it: voice control matches a button by its visible text */}
+              <span className="idx" aria-hidden>{i + 1}</span>
+              {p.count > 0 && <span className="cnt" aria-hidden>{p.count}</span>}
               <button className="ib rm" title={tr(`${label} 제거`, `Remove ${label.toLowerCase()}`)} aria-label={tr(`${label} 제거`, `Remove ${label.toLowerCase()}`)} onClick={() => void ed.removePage(i).then(() => toast({ text: tr(`${label} 제거됨`, `${label} removed`), actions: [{ label: tr('실행 취소', 'Undo'), run: () => void ed.undo() }] }))}>
                 <Icon name="close" size={12} />
               </button>

@@ -364,26 +364,71 @@ export class Editor {
     }
     if (tool === 'text') {
       if (e.target instanceof IText) return;
-      const img = this.currentImage;
-      const t = new IText('', {
-        left: p.x,
-        top: p.y,
-        fill: this.state.style.color,
-        fontSize: Math.max(18, Math.round(img.width / 70)),
-        fontFamily: 'system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif',
-        fontWeight: '600',
-        ...this.baseProps('text'),
-      });
-      this.canvas.add(t);
-      this.canvas.setActiveObject(t);
-      t.enterEditing();
-      this.setTool('select');
+      this.addText(p);
       return;
     }
     if (!DRAG_TOOLS.includes(tool)) return;
     const obj = this.createShape(tool, p);
     this.drawing = { obj, start: p };
     this.canvas.add(obj);
+  }
+
+  private addText(p: Point) {
+    const t = new IText('', {
+      left: p.x,
+      top: p.y,
+      fill: this.state.style.color,
+      fontSize: Math.max(18, Math.round(this.currentImage!.width / 70)),
+      fontFamily: 'system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif',
+      fontWeight: '600',
+      ...this.baseProps('text'),
+    });
+    this.canvas.add(t);
+    this.canvas.setActiveObject(t);
+    t.enterEditing();
+    this.setTool('select');
+  }
+
+  /** Keyboard counterpart of dragging: a mark with the current tool in the middle of the visible image. */
+  addAtCenter() {
+    const img = this.currentImage;
+    const { tool } = this.state;
+    if (!img || (tool !== 'text' && !DRAG_TOOLS.includes(tool))) return;
+    const [z, , , , tx, ty] = this.canvas.viewportTransform;
+    // visible part of the image, or all of it when it was panned out of view
+    const span = (size: number, view: number, t: number): [number, number] => {
+      const a = Math.max(0, -t / z);
+      const b = Math.min(size, (view - t) / z);
+      return b - a >= 8 ? [a, b] : [0, size];
+    };
+    const [x0, x1] = span(img.width, this.canvas.width, tx);
+    const [y0, y1] = span(img.height, this.canvas.height, ty);
+    const w = Math.round((x1 - x0) / 4);
+    const h = Math.round((y1 - y0) / 4);
+    const p = new Point(Math.round((x0 + x1 - w) / 2), Math.round((y0 + y1 - h) / 2));
+    if (tool === 'text') return this.addText(p);
+    const o = this.createShape(tool, p);
+    if (o instanceof Segment) {
+      o.points[1] = new Point(p.x + w, tool === 'measure' ? p.y : p.y + h);
+      o.setBoundingBox(true);
+    } else if (o instanceof Ellipse) o.set({ rx: w / 2, ry: h / 2 });
+    else o.set({ width: w, height: h });
+    this.canvas.add(o);
+    this.afterCreate(o);
+    this.setTool('select');
+    this.canvas.setActiveObject(o);
+    this.canvas.requestRenderAll();
+  }
+
+  /** Steps through the marks in drawing order. */
+  selectNext(step: 1 | -1) {
+    const objs = this.canvas.getObjects().filter((o) => o.visible !== false);
+    if (!objs.length) return;
+    const cur = this.canvas.getActiveObject();
+    const at = cur ? objs.indexOf(cur) : -1;
+    const next = objs[at < 0 ? (step > 0 ? 0 : objs.length - 1) : (at + step + objs.length) % objs.length];
+    this.canvas.setActiveObject(next);
+    this.canvas.requestRenderAll();
   }
 
   private onMove(e: TPointerEventInfo) {

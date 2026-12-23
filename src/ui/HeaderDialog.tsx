@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { defaultHeader, MAX_HEADER } from '../core/instructions';
 import type { Toast } from '../engine/editor';
 import { prefs } from '../storage/db';
+import { Dialog } from './Dialog';
 
 export const getHeader = (): string => {
   const v = prefs.get<unknown>('promptHeader', '');
@@ -32,8 +33,8 @@ export function HeaderDialog({ onClose, toast }: { onClose: () => void; toast: (
     onClose();
   };
   return (
-    <div className="help" role="dialog" aria-label={tr('지시문 머리말', 'Prompt opening line')} onClick={onClose}>
-      <div className="hdr-dlg" onClick={(e) => e.stopPropagation()}>
+    <Dialog label={tr('지시문 머리말', 'Prompt opening line')} onClose={onClose}>
+      <div className="hdr-dlg">
         <label htmlFor="hdr-text">{tr('지시문 머리말', 'Prompt opening line')}</label>
         <textarea
           id="hdr-text"
@@ -41,12 +42,11 @@ export function HeaderDialog({ onClose, toast }: { onClose: () => void; toast: (
           maxLength={MAX_HEADER}
           value={v}
           placeholder={defaultHeader(1)}
-          autoFocus
+          data-autofocus
           data-testid="header-text"
           onChange={(e) => setV(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') onClose();
-            else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(v);
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(v);
           }}
         />
         <p className="muted">{tr('비우면 기본 문장. {n}은 이미지 수로 바뀝니다. 이 기기에만 저장됩니다.', 'Leave it empty for the default line. {n} becomes the number of images. Saved on this device only.')}</p>
@@ -70,6 +70,6 @@ export function HeaderDialog({ onClose, toast }: { onClose: () => void; toast: (
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

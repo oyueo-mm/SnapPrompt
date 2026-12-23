@@ -4,6 +4,7 @@ import { accelLabel, accelProblem, fromKeyEvent } from '../core/hotkey';
 import type { Toast } from '../engine/editor';
 import { captureNow, type CaptureSettings, DEFAULT_CAPTURE, duplicateKeys, getCaptureSettings, setCaptureSettings } from '../pwa/desktop';
 import { Menu } from './Menu';
+import { Dialog } from './Dialog';
 
 /** Desktop app only: capture commands and the capture settings (shortcuts, monitors). */
 export function CaptureMenu({ toast }: { toast: (t: Toast) => void }) {
@@ -83,10 +84,9 @@ function CaptureSettingsDialog({ initial, onClose, onSaved }: { initial: Capture
   const [busy, setBusy] = useState(false);
   const same = duplicateKeys(s);
   return (
-    <div className="help" role="dialog" aria-label={tr('캡처 설정', 'Capture settings')} onClick={onClose}>
+    <Dialog label={tr('캡처 설정', 'Capture settings')} onClose={onClose}>
       <form
         className="capture-settings"
-        onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
@@ -117,12 +117,12 @@ function CaptureSettingsDialog({ initial, onClose, onSaved }: { initial: Capture
           <button type="button" className="txtbtn" onClick={onClose}>
             {tr('취소', 'Cancel')}
           </button>
-          <button type="submit" className="txtbtn primary" disabled={busy || same} data-testid="capture-settings-save">
+          <button type="submit" className="txtbtn primary" disabled={busy || same} data-testid="capture-settings-save" data-autofocus>
             {tr('저장', 'Save')}
           </button>
         </div>
       </form>
-    </div>
+    </Dialog>
   );
 }
 

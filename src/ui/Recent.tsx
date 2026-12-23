@@ -4,6 +4,7 @@ import { ago, type RecentMeta } from '../core/recent';
 import type { Editor, Toast } from '../engine/editor';
 import { listRecent, openRecent, removeRecent } from '../storage/recent';
 import { Icon } from './icons';
+import { Dialog } from './Dialog';
 
 /** Earlier work kept on this device (put aside by "새 작업" or by opening another one). */
 export function RecentDialog({ ed, onClose, toast }: { ed: Editor; onClose: () => void; toast: (t: Toast) => void }) {
@@ -11,24 +12,14 @@ export function RecentDialog({ ed, onClose, toast }: { ed: Editor; onClose: () =
   useEffect(() => {
     void listRecent().then(setList, () => setList([]));
   }, []);
-  useEffect(() => {
-    // on window, so Esc still closes after the focused row was deleted
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      onClose();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
   return (
-    <div className="help" role="dialog" aria-label={tr('최근 작업', 'Recent work')} onClick={onClose}>
-      <div className="recent" onClick={(e) => e.stopPropagation()}>
+    <Dialog label={tr('최근 작업', 'Recent work')} onClose={onClose}>
+      <div className="recent">
         <div className="recent-head">
           <b>{tr('최근 작업', 'Recent work')}</b>
           <span className="muted">{tr('이 기기에만 보관 · 최대 12개', 'Kept on this device only · up to 12')}</span>
           <span className="grow" />
-          <button className="ib" title={tr('닫기 (Esc)', 'Close (Esc)')} aria-label={tr('닫기', 'Close')} onClick={onClose} autoFocus>
+          <button className="ib" title={tr('닫기 (Esc)', 'Close (Esc)')} aria-label={tr('닫기', 'Close')} onClick={onClose} data-autofocus>
             <Icon name="close" size={14} />
           </button>
         </div>
@@ -68,6 +59,6 @@ export function RecentDialog({ ed, onClose, toast }: { ed: Editor; onClose: () =
           ))}
         </ul>
       </div>
-    </div>
+    </Dialog>
   );
 }
