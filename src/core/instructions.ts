@@ -1,10 +1,11 @@
+import { count, tr } from './lang';
 import type { Instruction, Intent, Measurement } from './types';
 
 export const INTENTS: { id: Intent; label: string; hint: string }[] = [
-  { id: 'change', label: '변경', hint: '이렇게 바꿔 주세요' },
-  { id: 'bug', label: '버그', hint: '잘못 동작하거나 깨진 부분' },
-  { id: 'keep', label: '유지', hint: '이 부분은 바꾸지 마세요' },
-  { id: 'ask', label: '질문', hint: '바꾸지 말고 답만 해 주세요' },
+  { id: 'change', label: tr('변경', 'Change'), hint: tr('이렇게 바꿔 주세요', 'Please change it like this') },
+  { id: 'bug', label: tr('버그', 'Bug'), hint: tr('잘못 동작하거나 깨진 부분', 'Something broken or behaving wrongly') },
+  { id: 'keep', label: tr('유지', 'Keep'), hint: tr('이 부분은 바꾸지 마세요', 'Do not change this part') },
+  { id: 'ask', label: tr('질문', 'Question'), hint: tr('바꾸지 말고 답만 해 주세요', 'Just answer, do not change anything') },
 ];
 export const intentLabel = (i?: Intent) => INTENTS.find((x) => x.id === i)?.label;
 
@@ -51,10 +52,16 @@ export const normalizeDpr = (v: unknown): number =>
 
 export function formatMeasurement(m: Measurement, dpr = 1): string {
   const r = (n: number) => Math.round(n);
-  const base = `거리 ${r(m.distance)}px (가로 ${r(Math.abs(m.dx))}px, 세로 ${r(Math.abs(m.dy))}px)`;
+  const h = tr('가로', 'horizontal');
+  const v = tr('세로', 'vertical');
+  const base = `${tr('거리', 'distance')} ${r(m.distance)}px (${h} ${r(Math.abs(m.dx))}px, ${v} ${r(Math.abs(m.dy))}px)`;
   if (dpr === 1) return base;
-  return `${base} ≈ CSS ${r(m.distance / dpr)}px (가로 ${r(Math.abs(m.dx) / dpr)}, 세로 ${r(Math.abs(m.dy) / dpr)}) @${dpr}x`;
+  return `${base} ≈ CSS ${r(m.distance / dpr)}px (${h} ${r(Math.abs(m.dx) / dpr)}, ${v} ${r(Math.abs(m.dy) / dpr)}) @${dpr}x`;
 }
+
+/** Instruction text of a measurement line, kept up to date until the user edits it (either language: it may have been switched since). */
+export const measureText = (m: Measurement, dpr = 1): string => `${tr('측정', 'Measured')}: ${formatMeasurement(m, dpr)}`;
+export const isMeasureText = (text: string): boolean => /^(측정|Measured): [^\n]*$/.test(text);
 
 /** Bounds of a mark as fractions of its screenshot: [left, top, right, bottom], each 0..1. */
 export type MarkBox = [number, number, number, number];
@@ -64,27 +71,31 @@ const pct = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 100);
 /** Where a mark sits, so the model can match it without reading the badge: "(위치: 가로 12~30%, 세로 40~55%)". */
 export function positionText(b: MarkBox, imageNo?: number): string {
   const span = (a: number, z: number) => (pct(a) === pct(z) ? `${pct(a)}%` : `${pct(a)}~${pct(z)}%`);
-  return `(${imageNo ? `이미지 ${imageNo} ` : ''}위치: 가로 ${span(b[0], b[2])}, 세로 ${span(b[1], b[3])})`;
+  const [x, y] = [span(b[0], b[2]), span(b[1], b[3])];
+  return tr(
+    `(${imageNo ? `이미지 ${imageNo} ` : ''}위치: 가로 ${x}, 세로 ${y})`,
+    `(position${imageNo ? ` in image ${imageNo}` : ''}: ${x} from left, ${y} from top)`,
+  );
 }
 
 /** One instruction as sent: its text (or a fallback) with the mark's position after the first line. */
 export function itemText(ins: Instruction, box?: MarkBox, imageNo?: number): string {
   const label = intentLabel(ins.intent);
-  const text = (label ? `[${label}] ` : '') + (ins.text.trim() || (ins.intent === 'keep' ? '이 부분은 그대로 두세요' : '(이미지의 표시 참고)'));
+  const text = (label ? `[${label}] ` : '') + (ins.text.trim() || (ins.intent === 'keep' ? tr('이 부분은 그대로 두세요', 'Leave this part as it is') : tr('(이미지의 표시 참고)', '(see the mark in the image)')));
   if (!box) return text;
   const [first, ...rest] = text.split(/\r?\n/);
   return [`${first} ${positionText(box, imageNo)}`, ...rest].join('\n');
 }
 
 /** For the composite image, where the list sits under the screenshots: says what the % refer to. */
-export const COMPOSITE_POSITION_NOTE = '※ 위치(%)는 위 스크린샷 기준이며, 이 글 영역은 포함하지 않습니다.';
+export const COMPOSITE_POSITION_NOTE = tr('※ 위치(%)는 위 스크린샷 기준이며, 이 글 영역은 포함하지 않습니다.', 'Note: positions (%) are relative to the screenshot above, not including this text area.');
 
 /** Closing notes that keep the model from treating our marks as part of the UI or changing unmarked parts. */
 export function guideLines(imageCount: number, redactions: number): string[] {
   if (imageCount < 1) return [];
-  const out = ['※ 번호 원과 표시 도형은 제가 덧붙인 것이며 원래 화면에는 없습니다.'];
-  if (redactions > 0) out.push(`※ 단색으로 덮은 영역 ${redactions}곳은 민감한 정보를 가린 것입니다. 원래 화면의 일부로 보지 마세요.`);
-  out.push('※ 표시하지 않은 부분은 바꾸지 말아 주세요.');
+  const out = [tr('※ 번호 원과 표시 도형은 제가 덧붙인 것이며 원래 화면에는 없습니다.', 'Note: I added the numbered circles and shapes. They are not part of the actual screen.')];
+  if (redactions > 0) out.push(tr(`※ 단색으로 덮은 영역 ${redactions}곳은 민감한 정보를 가린 것입니다. 원래 화면의 일부로 보지 마세요.`, `Note: ${count(redactions, 'solid-color block')} ${redactions === 1 ? 'hides' : 'hide'} sensitive information. Do not treat ${redactions === 1 ? 'it' : 'them'} as part of the actual screen.`));
+  out.push(tr('※ 표시하지 않은 부분은 바꾸지 말아 주세요.', 'Note: please do not change anything I did not mark.'));
   return out;
 }
 
@@ -107,10 +118,10 @@ export const MAX_HEADER = 500;
 /** Built-in first line of the prompt for the given number of images. */
 export function defaultHeader(imageCount: number): string {
   return imageCount > 1
-    ? `첨부한 스크린샷 ${imageCount}장에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.`
+    ? tr(`첨부한 스크린샷 ${imageCount}장에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.`, `Please fix the numbered parts in the ${imageCount} attached screenshots as described below.`)
     : imageCount > 0
-      ? '첨부한 스크린샷에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.'
-      : '아래 지시대로 수정해 주세요.';
+      ? tr('첨부한 스크린샷에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.', 'Please fix the numbered parts in the attached screenshot as described below.')
+      : tr('아래 지시대로 수정해 주세요.', 'Please make the changes described below.');
 }
 
 /** `{n}` in a custom header becomes the number of images. */
@@ -134,7 +145,7 @@ export function toMarkdownPages(all: Instruction[][], opts: PromptOptions): stri
   groups.forEach((list, gi) => {
     if (opts.imageCount > 1 && list.length) {
       lines.push('');
-      lines.push(`[이미지 ${gi + 1}]`);
+      lines.push(`[${tr('이미지', 'Image')} ${gi + 1}]`);
     } else if (gi === 0 || list.length) lines.push('');
     list.forEach((ins) => {
       n++;
@@ -148,8 +159,8 @@ export function toMarkdownPages(all: Instruction[][], opts: PromptOptions): stri
     lines.push('');
     lines.push(
       opts.dpr && opts.dpr !== 1
-        ? `※ 측정값은 스크린샷 이미지 픽셀 기준이며, "CSS"는 화면 배율 ${opts.dpr}x로 나눈 환산값입니다.`
-        : '※ 측정값은 스크린샷 이미지 픽셀 기준이며, 화면 배율(DPR)에 따라 CSS 픽셀과 다를 수 있습니다.',
+        ? tr(`※ 측정값은 스크린샷 이미지 픽셀 기준이며, "CSS"는 화면 배율 ${opts.dpr}x로 나눈 환산값입니다.`, `Note: measurements are in screenshot image pixels. "CSS" is that value divided by the ${opts.dpr}x display scale.`)
+        : tr('※ 측정값은 스크린샷 이미지 픽셀 기준이며, 화면 배율(DPR)에 따라 CSS 픽셀과 다를 수 있습니다.', 'Note: measurements are in screenshot image pixels and may differ from CSS pixels depending on the display scale (DPR).'),
     );
   }
   if (opts.guide) {

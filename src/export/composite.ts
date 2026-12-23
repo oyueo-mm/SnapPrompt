@@ -1,3 +1,4 @@
+import { tr } from '../core/lang';
 import { CanvasTooLarge, canvasFits, compositeLayout, stackSize, wrapText } from '../core/layout';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
@@ -46,7 +47,7 @@ export function composite(img: HTMLCanvasElement, items: string[], notes: string
 }
 
 export const toBlob = (c: HTMLCanvasElement) =>
-  new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('PNG 인코딩 실패'))), 'image/png'));
+  new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(tr('PNG 인코딩 실패', 'PNG encoding failed')))), 'image/png'));
 
 /** Stack screenshots vertically at original size (no scaling) with a thin neutral gap. */
 export function stack(canvases: HTMLCanvasElement[]): HTMLCanvasElement {

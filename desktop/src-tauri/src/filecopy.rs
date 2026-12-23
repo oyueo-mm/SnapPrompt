@@ -2,6 +2,7 @@
 //! (paste into Explorer, chat apps, web uploads) and as its path text (paste into a terminal such as
 //! Claude Code, which reads an image path). Files older than a day are removed on each copy.
 
+use crate::lang::tr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -36,14 +37,14 @@ pub fn stale(dir: &Path, now: SystemTime) -> Vec<PathBuf> {
 /// PNG bytes are checked by signature so nothing else can be written through this command.
 pub fn save(dir: &Path, png: &[u8], now: SystemTime) -> Result<PathBuf, String> {
     if !png.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return Err("PNG 이미지가 아닙니다".into());
+        return Err(tr("PNG 이미지가 아닙니다", "This is not a PNG image").into());
     }
-    fs::create_dir_all(dir).map_err(|e| format!("임시 폴더를 만들 수 없습니다: {e}"))?;
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", tr("임시 폴더를 만들 수 없습니다", "Could not create the temporary folder")))?;
     for p in stale(dir, now) {
         let _ = fs::remove_file(p);
     }
     let path = dir.join(file_name(now));
-    fs::write(&path, png).map_err(|e| format!("파일을 저장할 수 없습니다: {e}"))?;
+    fs::write(&path, png).map_err(|e| format!("{}: {e}", tr("파일을 저장할 수 없습니다", "Could not save the file")))?;
     Ok(path)
 }
 
@@ -51,16 +52,16 @@ pub fn save(dir: &Path, png: &[u8], now: SystemTime) -> Result<PathBuf, String> 
 pub fn to_clipboard(path: &Path) -> Result<(), String> {
     use clipboard_win::{options::NoClear, raw, Clipboard};
     let p = path.to_string_lossy().into_owned();
-    let _open = Clipboard::new_attempts(10).map_err(|e| format!("클립보드를 열 수 없습니다: {e}"))?;
-    raw::empty().map_err(|e| format!("클립보드를 비울 수 없습니다: {e}"))?;
-    raw::set_file_list_with(&[p.as_str()], NoClear).map_err(|e| format!("파일을 클립보드에 넣을 수 없습니다: {e}"))?;
-    raw::set_string_with(&p, NoClear).map_err(|e| format!("경로를 클립보드에 넣을 수 없습니다: {e}"))?;
+    let _open = Clipboard::new_attempts(10).map_err(|e| format!("{}: {e}", tr("클립보드를 열 수 없습니다", "Could not open the clipboard")))?;
+    raw::empty().map_err(|e| format!("{}: {e}", tr("클립보드를 비울 수 없습니다", "Could not clear the clipboard")))?;
+    raw::set_file_list_with(&[p.as_str()], NoClear).map_err(|e| format!("{}: {e}", tr("파일을 클립보드에 넣을 수 없습니다", "Could not put the file on the clipboard")))?;
+    raw::set_string_with(&p, NoClear).map_err(|e| format!("{}: {e}", tr("경로를 클립보드에 넣을 수 없습니다", "Could not put the path on the clipboard")))?;
     Ok(())
 }
 
 #[cfg(not(windows))]
 pub fn to_clipboard(_path: &Path) -> Result<(), String> {
-    Err("파일로 복사는 Windows 앱에서만 됩니다".into())
+    Err(tr("파일로 복사는 Windows 앱에서만 됩니다", "Copying as a file only works in the Windows app").into())
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+import { count, tr } from '../core/lang';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { changedRegions, diffMask, type Box } from '../core/diff';
 import './compare.css';
@@ -57,7 +58,7 @@ function computeDiff(before: Img, after: Img): DiffResult {
   return { tint, regions, scale };
 }
 
-export function Compare({ before, after, beforeLabel = '이전', afterLabel = '이후', onClose }: Props) {
+export function Compare({ before, after, beforeLabel = tr('이전', 'Before'), afterLabel = tr('이후', 'After'), onClose }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>('slider');
@@ -163,13 +164,13 @@ export function Compare({ before, after, beforeLabel = '이전', afterLabel = '�
   };
 
   const modes: [Mode, string][] = [
-    ['slider', '슬라이더'],
-    ['overlay', '겹쳐보기'],
-    ['diff', '차이'],
+    ['slider', tr('슬라이더', 'Slider')],
+    ['overlay', tr('겹쳐보기', 'Overlay')],
+    ['diff', tr('차이', 'Difference')],
   ];
 
   return (
-    <div className="cmp" role="dialog" aria-label="전후 비교">
+    <div className="cmp" role="dialog" aria-label={tr('전후 비교', 'Before and after')}>
       <div className="cmp-bar">
         {modes.map(([m, label]) => (
           <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
@@ -182,21 +183,21 @@ export function Compare({ before, after, beforeLabel = '이전', afterLabel = '�
             min={0}
             max={100}
             value={Math.round(opacity * 100)}
-            aria-label="이후 불투명도"
+            aria-label={tr('이후 불투명도', 'Opacity of the after image')}
             onChange={(e) => setOpacity(Number(e.target.value) / 100)}
           />
         )}
-        {mode === 'diff' && <span>변경 영역 {d ? d.regions.length : 0}곳</span>}
+        {mode === 'diff' && <span>{tr(`변경 영역 ${d ? d.regions.length : 0}곳`, count(d ? d.regions.length : 0, 'changed area'))}</span>}
         <span className="note">
           {beforeLabel} | {afterLabel}
         </span>
         {!sameSize && (
           <span className="warn">
-            크기 다름 {before.width}×{before.height} / {after.width}×{after.height}
+            {tr('크기 다름', 'Different sizes')} {before.width}×{before.height} / {after.width}×{after.height}
           </span>
         )}
         <span className="sp" />
-        <button onClick={onClose}>닫기 (Esc)</button>
+        <button onClick={onClose}>{tr('닫기 (Esc)', 'Close (Esc)')}</button>
       </div>
       <div className="cmp-stage" ref={wrapRef}>
         <canvas

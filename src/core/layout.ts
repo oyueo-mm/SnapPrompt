@@ -1,3 +1,5 @@
+import { tr } from './lang';
+
 /** Word wrap that also breaks long tokens (Korean/URLs) by character. */
 export function wrapText(text: string, maxWidth: number, measure: (s: string) => number): string[] {
   const lines: string[] = [];
@@ -67,7 +69,7 @@ export class CanvasTooLarge extends Error {
     readonly width: number,
     readonly height: number,
   ) {
-    super(`결합 이미지가 너무 큽니다 (${width}×${height}). 연속 복사나 이미지별 PNG 저장을 사용하세요`);
+    super(tr(`결합 이미지가 너무 큽니다 (${width}×${height}). 연속 복사나 이미지별 PNG 저장을 사용하세요`, `The combined image is too large (${width}×${height}). Use step-by-step copy or save each image as PNG`));
   }
 }
 

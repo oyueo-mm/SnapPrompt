@@ -1,3 +1,4 @@
+import { tr } from '../core/lang';
 import { MAX_RECENT, normalizeRecent, pushRecent, type RecentMeta, titleOf } from '../core/recent';
 import { uid } from '../core/instructions';
 import type { Editor, SavedDoc } from '../engine/editor';
@@ -43,7 +44,7 @@ export async function openRecent(ed: Editor, id: string) {
   const doc = await idbGet<SavedDoc>(key(id));
   if (!doc) {
     await removeRecent(id);
-    throw new Error('이 작업을 찾을 수 없습니다');
+    throw new Error(tr('이 작업을 찾을 수 없습니다', 'This work could not be found'));
   }
   await archiveCurrent(ed);
   await ed.hydrate(doc);

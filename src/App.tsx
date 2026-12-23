@@ -1,3 +1,4 @@
+import { type Lang, lang, tr } from './core/lang';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { type CopyPrefs, fromLink, normalize, pasteHint, prefsKey, resolveMode } from './core/targets';
 import type { Style, Tool } from './core/types';
@@ -66,6 +67,18 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), t.actions ? 8000 : t.kind === 'error' ? 6000 : 2200);
   }, []);
 
+  /** Writes pending edits now; false when they could not be saved. */
+  const flushSave = useRef<() => Promise<boolean>>(async () => false);
+  /** The language is fixed per page load (core/lang.ts): save the work, then reload. */
+  const switchLang = async (next: Lang) => {
+    if (next === lang || !(await flushSave.current())) return; // a failed save already shows its own toast
+    prefs.set('lang', next);
+    const url = new URL(location.href);
+    if (!url.searchParams.has('lang')) return location.reload();
+    url.searchParams.delete('lang');
+    location.replace(url);
+  };
+
   // editor lifecycle
   useEffect(() => {
     const style: Style = prefs.get('style', { color: '#e5484d', strokeWidth: 4, numbered: true });
@@ -84,7 +97,7 @@ export default function App() {
       dirty = false;
       try {
         await idbSet('doc', e.serialize());
-        if (failed) showToast({ text: '자동 저장이 다시 동작합니다', kind: 'ok' });
+        if (failed) showToast({ text: tr('자동 저장이 다시 동작합니다', 'Autosave is working again'), kind: 'ok' });
         failed = false;
         setSaveError(null);
         void requestPersist();
@@ -94,12 +107,17 @@ export default function App() {
         setSaveError(msg);
         if (!failed)
           showToast({
-            text: `자동 저장 실패 — ${msg}. 프로젝트 파일로 저장해 두세요`,
+            text: tr(`자동 저장 실패 — ${msg}. 프로젝트 파일로 저장해 두세요`, `Autosave failed: ${msg}. Please save your work as a project file`),
             kind: 'error',
-            actions: [{ label: '프로젝트 파일 저장', run: () => void exportProject(e) }],
+            actions: [{ label: tr('프로젝트 파일 저장', 'Save project file'), run: () => void exportProject(e) }],
           });
         failed = true;
       }
+    };
+    flushSave.current = async () => {
+      e.commit();
+      await save();
+      return !dirty;
     };
     e.onCommit = () => {
       dirty = true;
@@ -127,13 +145,13 @@ export default function App() {
           } catch {
             // keep the unreadable copy aside instead of overwriting it with an empty document
             await idbSet(`doc.broken.${Date.now()}`, doc).catch(() => {});
-            showToast({ text: '자동 저장본 일부를 읽지 못해 따로 보관했습니다. 새로 시작합니다', kind: 'warn' });
+            showToast({ text: tr('자동 저장본 일부를 읽지 못해 따로 보관했습니다. 새로 시작합니다', 'Part of the autosaved work could not be read, so it was set aside. Starting empty'), kind: 'warn' });
             e.clearAll();
           }
         }
         e.fit();
       })
-      .catch(() => showToast({ text: '자동 저장소를 열 수 없습니다 (사생활 보호 모드 등). 프로젝트 파일 저장을 사용하세요', kind: 'warn' }))
+      .catch(() => showToast({ text: tr('자동 저장소를 열 수 없습니다 (사생활 보호 모드 등). 프로젝트 파일 저장을 사용하세요', 'Autosave storage is not available (private browsing?). Please use Save project file'), kind: 'warn' }))
       .finally(() => {
         ready = true;
         if (dirty) void save();
@@ -195,8 +213,8 @@ export default function App() {
     ed.clearAll();
     showToast(
       kept
-        ? { text: '새로 시작합니다. 이전 작업은 최근 작업에 보관했습니다', actions: [{ label: '다시 열기', run: () => void openRecent(ed, kept!) }] }
-        : { text: '비웠습니다', actions: [{ label: '실행 취소', run: () => void ed.undo() }] },
+        ? { text: tr('새로 시작합니다. 이전 작업은 최근 작업에 보관했습니다', 'Started new work. The previous one is in Recent work'), actions: [{ label: tr('다시 열기', 'Reopen'), run: () => void openRecent(ed, kept!) }] }
+        : { text: tr('비웠습니다', 'Cleared'), actions: [{ label: tr('실행 취소', 'Undo'), run: () => void ed.undo() }] },
     );
   };
 
@@ -217,11 +235,11 @@ export default function App() {
       const n = ed.getState().pages.length;
       if (n > 1 && (hadImage || n > before)) {
         showToast({
-          text: `이미지 ${ed.getState().pageIndex + 1} 추가됨 (번호 이어짐)`,
+          text: tr(`이미지 ${ed.getState().pageIndex + 1} 추가됨 (번호 이어짐)`, `Image ${ed.getState().pageIndex + 1} added (numbers continue)`),
           actions: [
             // typical loop: AI applied the fixes → new capture → check against the marked-up one
-            { label: '이전과 비교', run: () => setCompare(true) },
-            { label: '실행 취소', run: () => void ed.undo() },
+            { label: tr('이전과 비교', 'Compare with previous'), run: () => setCompare(true) },
+            { label: tr('실행 취소', 'Undo'), run: () => void ed.undo() },
           ],
         });
       }
@@ -248,9 +266,9 @@ export default function App() {
           if (!ok || !crop) return;
           // full-screen capture → pick the region right away (Esc keeps the whole screen)
           ed.setTool('crop');
-          showToast({ text: '필요한 영역을 드래그한 뒤 Enter (전체를 쓰려면 Esc)' });
+          showToast({ text: tr('필요한 영역을 드래그한 뒤 Enter (전체를 쓰려면 Esc)', 'Drag the area you need, then press Enter (Esc keeps the whole screen)') });
         }),
-      (msg) => showToast({ text: `캡처 실패: ${msg}`, kind: 'error' }),
+      (msg) => showToast({ text: tr(`캡처 실패: ${msg}`, `Capture failed: ${msg}`), kind: 'error' }),
     );
   }, [ed, loadFile, showToast]);
   useEffect(() => {
@@ -259,7 +277,7 @@ export default function App() {
       (blob) => void loadFile(blob),
       () => {
         setClipWatch(false);
-        showToast({ text: '클립보드 읽기 권한이 없어 자동 가져오기를 껐습니다', kind: 'warn' });
+        showToast({ text: tr('클립보드 읽기 권한이 없어 자동 가져오기를 껐습니다', 'No permission to read the clipboard, so automatic import was turned off'), kind: 'warn' });
       },
     );
   }, [ed, clipWatch, loadFile, showToast]);
@@ -272,40 +290,40 @@ export default function App() {
         const unsure = adSentRev !== rev;
         showToast({
           text: unsure
-            ? '이 내용은 이미 보냈지만 확인 응답이 없었습니다. 다시 보내면 AgentDock 대기열에 중복될 수 있습니다'
-            : '이 내용은 이미 AgentDock에 보냈습니다',
+            ? tr('이 내용은 이미 보냈지만 확인 응답이 없었습니다. 다시 보내면 AgentDock 대기열에 중복될 수 있습니다', 'This was already sent, but AgentDock did not confirm. Sending again may duplicate it in the queue')
+            : tr('이 내용은 이미 AgentDock에 보냈습니다', 'This was already sent to AgentDock'),
           kind: unsure ? 'warn' : undefined,
-          actions: [{ label: '다시 보내기', run: () => void sendAgentDock(true) }],
+          actions: [{ label: tr('다시 보내기', 'Send again'), run: () => void sendAgentDock(true) }],
         });
         return;
       }
       adInFlight.current = true;
       setAdBusy(true);
-      showToast({ text: 'AgentDock으로 보내는 중…' });
+      showToast({ text: tr('AgentDock으로 보내는 중…', 'Sending to AgentDock…') });
       try {
         const r = await sendToAgentDock(ed, adLink, copyPrefs.target === 'claudecode' ? 'other' : copyPrefs.target, copyMode, () => {
           setAdSentRev(rev);
           adUnconfirmedRev.current = null;
-          showToast({ text: 'AgentDock이 늦게 확인했습니다 — 대기열에 추가됨', kind: 'ok' });
+          showToast({ text: tr('AgentDock이 늦게 확인했습니다 — 대기열에 추가됨', 'AgentDock confirmed late. Added to the queue'), kind: 'ok' });
         });
         adUnconfirmedRev.current = null;
         if (r.kind === 'acked') {
           setAdSentRev(rev);
-          showToast({ text: 'AgentDock 대기열에 추가됨 — AI에 자동 전송하지 않습니다', kind: 'ok' });
+          showToast({ text: tr('AgentDock 대기열에 추가됨 — AI에 자동 전송하지 않습니다', 'Added to the AgentDock queue. Nothing is sent to an AI automatically'), kind: 'ok' });
         } else if (r.kind === 'no-ack') {
           adUnconfirmedRev.current = rev;
           showToast({
-            text: 'AgentDock 확인 응답이 없습니다. 패널에 "대기열에 추가" 안내가 보이는지 확인하세요 (확인 응답을 보내지 않는 버전일 수 있음)',
+            text: tr('AgentDock 확인 응답이 없습니다. 패널에 "대기열에 추가" 안내가 보이는지 확인하세요 (확인 응답을 보내지 않는 버전일 수 있음)', 'AgentDock did not confirm. Check whether its panel says the prompt was added to the queue (some versions do not confirm)'),
             kind: 'warn',
-            actions: [{ label: '대신 복사', run: () => void copyAllRef.current() }],
+            actions: [{ label: tr('대신 복사', 'Copy instead'), run: () => void copyAllRef.current() }],
           });
         } else if (r.kind === 'refused') {
-          showToast({ text: `AgentDock이 받지 않았습니다: ${r.text}`, kind: 'error' });
+          showToast({ text: tr(`AgentDock이 받지 않았습니다: ${r.text}`, `AgentDock did not accept it: ${r.text}`), kind: 'error' });
         } else {
           showToast({ text: r.text, kind: 'error' });
         }
       } catch (err) {
-        showToast({ text: `보내기 실패: ${(err as Error).message}`, kind: 'error' });
+        showToast({ text: tr(`보내기 실패: ${(err as Error).message}`, `Sending failed: ${(err as Error).message}`), kind: 'error' });
       } finally {
         adInFlight.current = false;
         setAdBusy(false);
@@ -455,6 +473,7 @@ export default function App() {
           onOpen={loadFile}
           theme={theme}
           setTheme={setTheme}
+          onLang={(l) => void switchLang(l)}
           onHelp={() => setHelp(true)}
           panelOpen={panelOpen}
           togglePanel={() => setPanelOpen((o) => !o)}
@@ -472,24 +491,24 @@ export default function App() {
           {state && !state.image && (
             <div className="empty">
               <div>
-                <kbd>Ctrl</kbd>+<kbd>V</kbd> 스크린샷 붙여넣기
+                <kbd>Ctrl</kbd>+<kbd>V</kbd> {tr('스크린샷 붙여넣기', 'to paste a screenshot')}
               </div>
               {isDesktop() && (
                 <EmptyCapture />
               )}
               <div className="muted">
-                또는 이미지를 끌어다 놓거나{' '}
+                {tr('또는 이미지를 끌어다 놓거나', 'or drop an image here, or')}{' '}
                 <button className="link" onClick={() => document.getElementById('file-input')?.click()}>
-                  파일 열기
+                  {tr('파일 열기', 'open a file')}
                 </button>
               </div>
               <div className="muted">
                 <button className="link" onClick={startSample}>
-                  예시로 해보기
+                  {tr('예시로 해보기', 'Try an example')}
                 </button>
                 {' · '}
                 <button className="link" onClick={() => setRecent(true)} data-testid="empty-recent">
-                  최근 작업
+                  {tr('최근 작업', 'Recent work')}
                 </button>
               </div>
             </div>
@@ -546,8 +565,8 @@ export default function App() {
           <Compare
             before={a.el}
             after={b.el}
-            beforeLabel={`이미지 ${Math.min(cur, prev) + 1}`}
-            afterLabel={`이미지 ${Math.max(cur, prev) + 1}`}
+            beforeLabel={`${tr('이미지', 'Image')} ${Math.min(cur, prev) + 1}`}
+            afterLabel={`${tr('이미지', 'Image')} ${Math.max(cur, prev) + 1}`}
             onClose={() => setCompare(false)}
           />
         );

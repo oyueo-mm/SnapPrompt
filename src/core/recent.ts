@@ -1,3 +1,5 @@
+import { count, tr } from './lang';
+
 /** "최근 작업": earlier documents kept on this device so "새 작업" never loses work. Pure list logic. */
 export interface RecentMeta {
   id: string;
@@ -22,7 +24,7 @@ export function pushRecent(list: RecentMeta[], meta: RecentMeta, max = MAX_RECEN
 export function titleOf(texts: string[], images: number): string {
   const t = texts.map((s) => s.trim().replace(/\s+/g, ' ')).find(Boolean);
   if (t) return t.length > 60 ? `${t.slice(0, 59)}…` : t;
-  return images ? `이미지 ${images}장` : '빈 작업';
+  return images ? tr(`이미지 ${images}장`, count(images, 'image')) : tr('빈 작업', 'Empty work');
 }
 
 export function normalizeRecent(raw: unknown): RecentMeta[] {
@@ -36,10 +38,10 @@ export function normalizeRecent(raw: unknown): RecentMeta[] {
 /** "방금", "5분 전", "3시간 전", "12월 20일" */
 export function ago(at: number, now = Date.now()): string {
   const m = Math.floor((now - at) / 60000);
-  if (m < 1) return '방금';
-  if (m < 60) return `${m}분 전`;
+  if (m < 1) return tr('방금', 'just now');
+  if (m < 60) return tr(`${m}분 전`, `${m} min ago`);
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}시간 전`;
+  if (h < 24) return tr(`${h}시간 전`, `${h} hr ago`);
   const d = new Date(at);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  return tr(`${d.getMonth() + 1}월 ${d.getDate()}일`, d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
 }
