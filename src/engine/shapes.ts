@@ -1,4 +1,4 @@
-import { classRegistry, controlsUtils, FabricObject, Point, Polyline, Rect } from 'fabric';
+import { classRegistry, controlsUtils, Ellipse, FabricObject, Path, Point, Polyline, Rect } from 'fabric';
 import type { Measurement } from '../core/types';
 
 /** Custom props persisted with every object. sid = stable id (never the display number). */
@@ -13,6 +13,10 @@ FabricObject.ownDefaults.cornerStyle = 'rect';
 FabricObject.ownDefaults.transparentCorners = false;
 FabricObject.ownDefaults.cornerSize = 9;
 FabricObject.ownDefaults.padding = 2;
+
+// Fabric draws every object to a canvas of its own first. For plain outlines that costs far more than
+// drawing them (150 marks: 56ms a frame instead of 12ms), and it blurs very large ones in exports.
+for (const c of [Rect, Ellipse, Path]) c.ownDefaults = { ...c.ownDefaults, objectCaching: false };
 
 export type Role = 'shape' | 'highlight' | 'redact' | 'mosaic' | 'blur' | 'measure';
 
@@ -116,6 +120,8 @@ export class Obscure extends Rect {
   static type = 'Obscure';
   declare mode: 'mosaic' | 'blur';
   declare amount: number;
+  /** last blurred pixels drawn on screen; reused while neither the area nor the zoom changes */
+  private blurred: { key: string; img: HTMLImageElement; canvas: HTMLCanvasElement } | null = null;
 
   constructor(options: Record<string, unknown> = {}) {
     super({ objectCaching: false, lockRotation: true, fill: 'rgba(0,0,0,0)', strokeWidth: 0, ...options });
@@ -148,12 +154,21 @@ export class Obscure extends Rect {
       ctx.drawImage(c, -w / 2, -h / 2, w, h);
     } else {
       const pad = a * 2;
-      const c = scratch();
-      c.width = Math.ceil(sw + pad * 2);
-      c.height = Math.ceil(sh + pad * 2);
+      // zoomed out, the screen shows fewer pixels than the image has: blur only those. Exports draw at full size.
+      const t = ctx.getTransform();
+      const k = Math.min(1, Math.hypot(t.a, t.b) * (w / sw), Math.hypot(t.c, t.d) * (h / sh));
+      const onScreen = ctx === this.canvas?.getContext();
+      const key = [sx, sy, sw, sh, a, k].join();
+      const hit = onScreen && this.blurred?.key === key && this.blurred.img === img;
+      const c = hit ? this.blurred!.canvas : scratch();
       const cx = c.getContext('2d')!;
-      cx.filter = `blur(${a / 2}px)`;
-      cx.drawImage(img, sx - pad, sy - pad, c.width, c.height, 0, 0, c.width, c.height);
+      if (!hit) {
+        c.width = Math.ceil((sw + pad * 2) * k);
+        c.height = Math.ceil((sh + pad * 2) * k);
+        cx.filter = `blur(${(a / 2) * k}px)`;
+        cx.drawImage(img, sx - pad, sy - pad, c.width / k, c.height / k, 0, 0, c.width, c.height);
+        if (onScreen) this.blurred = { key, img, canvas: c };
+      }
       if (cx.filter === 'none' || !('filter' in cx)) {
         // no canvas filter support (older Safari): fall back to heavy pixelation
         const p = scratch();
@@ -162,7 +177,7 @@ export class Obscure extends Rect {
         p.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, p.width, p.height);
         ctx.drawImage(p, -w / 2, -h / 2, w, h);
       } else {
-        ctx.drawImage(c, pad, pad, sw, sh, -w / 2, -h / 2, w, h);
+        ctx.drawImage(c, pad * k, pad * k, sw * k, sh * k, -w / 2, -h / 2, w, h);
       }
     }
     ctx.restore();
