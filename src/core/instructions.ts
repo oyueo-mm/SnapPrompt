@@ -87,6 +87,17 @@ export function itemText(ins: Instruction, box?: MarkBox, imageNo?: number): str
   return [`${first} ${positionText(box, imageNo)}`, ...rest].join('\n');
 }
 
+/** Display numbers of marks that say nothing yet: the AI would only see "(see the mark in the image)". */
+export function blankMarks(pages: Instruction[][]): { page: number; sid: string; n: number }[] {
+  let n = 0;
+  return pages.flatMap((list, page) =>
+    pending(list).flatMap((ins) => {
+      n++;
+      return ins.objectId && !ins.text.trim() && ins.intent !== 'keep' ? [{ page, sid: ins.objectId, n }] : [];
+    }),
+  );
+}
+
 /** For the composite image, where the list sits under the screenshots: says what the % refer to. */
 export const COMPOSITE_POSITION_NOTE = tr('※ 위치(%)는 위 스크린샷 기준이며, 이 글 영역은 포함하지 않습니다.', 'Note: positions (%) are relative to the screenshot above, not including this text area.');
 
