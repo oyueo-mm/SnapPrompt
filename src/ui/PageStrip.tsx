@@ -1,4 +1,5 @@
 import { tr } from '../core/lang';
+import { keys } from '../core/keys';
 import { useState } from 'react';
 import type { Editor, EditorState, Toast } from '../engine/editor';
 import { Icon } from './icons';
@@ -46,7 +47,7 @@ export function PageStrip({ ed, state, onCompare, toast }: Props) {
             >
               <button
                 className="thumb"
-                title={`${label}${p.count ? ` · ${tr('지시', 'instructions')} ${first}–${first + p.count - 1}` : ''} (Alt+←/→, ${tr('순서 변경', 'reorder')} Alt+Shift+←/→)`}
+                title={keys(`${label}${p.count ? ` · ${tr('지시', 'instructions')} ${first}–${first + p.count - 1}` : ''} (Alt+←/→, ${tr('순서 변경', 'reorder')} Alt+Shift+←/→)`)}
                 aria-label={label}
                 aria-current={i === state.pageIndex}
                 onClick={() => void ed.switchPage(i)}
@@ -63,7 +64,7 @@ export function PageStrip({ ed, state, onCompare, toast }: Props) {
           );
         })}
       </ol>
-      <button className="ib" title={tr('이미지 추가 (Ctrl+V · 끌어다 놓기)', 'Add image (Ctrl+V · drag and drop)')} aria-label={tr('이미지 추가', 'Add image')} onClick={() => document.getElementById('file-input')?.click()}>
+      <button className="ib" title={keys(tr('이미지 추가 (Ctrl+V · 끌어다 놓기)', 'Add image (Ctrl+V · drag and drop)'))} aria-label={tr('이미지 추가', 'Add image')} onClick={() => document.getElementById('file-input')?.click()}>
         <Icon name="plus" />
       </button>
       <button className="ib txt" title={tr('이전 이미지와 현재 이미지 비교', 'Compare the previous image with this one')} disabled={state.pages.length < 2} onClick={onCompare} data-testid="compare">

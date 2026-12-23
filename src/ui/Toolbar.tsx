@@ -1,4 +1,5 @@
 import { count, type Lang, lang, tr } from '../core/lang';
+import { keys } from '../core/keys';
 import { useRef, useState } from 'react';
 import type { Tool } from '../core/types';
 import type { Editor, EditorState, Toast } from '../engine/editor';
@@ -91,7 +92,7 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onLang, onHelp, pa
           })();
         }}
       />
-      <button className="ib" title={tr('이미지 열기 (Ctrl+O)', 'Open image (Ctrl+O)')} onClick={() => document.getElementById('file-input')?.click()}>
+      <button className="ib" title={keys(tr('이미지 열기 (Ctrl+O)', 'Open image (Ctrl+O)'))} onClick={() => document.getElementById('file-input')?.click()}>
         <Icon name="open" />
       </button>
       {isDesktop() && <CaptureMenu toast={toast} />}
@@ -117,10 +118,10 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onLang, onHelp, pa
           <span className="sep" />
         </span>
       ))}
-      <button className="ib" title={tr('실행 취소 (Ctrl+Z)', 'Undo (Ctrl+Z)')} disabled={!state.canUndo} onClick={() => void ed.undo()}>
+      <button className="ib" title={keys(tr('실행 취소 (Ctrl+Z)', 'Undo (Ctrl+Z)'))} disabled={!state.canUndo} onClick={() => void ed.undo()}>
         <Icon name="undo" />
       </button>
-      <button className="ib" title={tr('다시 실행 (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')} disabled={!state.canRedo} onClick={() => void ed.redo()}>
+      <button className="ib" title={keys(tr('다시 실행 (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)'))} disabled={!state.canRedo} onClick={() => void ed.redo()}>
         <Icon name="redo" />
       </button>
       <span className="sep" />

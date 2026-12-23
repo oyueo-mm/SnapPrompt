@@ -1,4 +1,5 @@
 import { tr } from '../core/lang';
+import { keys } from '../core/keys';
 import { useState } from 'react';
 import { defaultHeader, MAX_HEADER } from '../core/instructions';
 import type { Toast } from '../engine/editor';
@@ -66,7 +67,7 @@ export function HeaderDialog({ onClose, toast }: { onClose: () => void; toast: (
             {tr('취소', 'Cancel')}
           </button>
           <button className="txtbtn primary-t" onClick={() => save(v)} data-testid="header-save">
-            {tr('저장', 'Save')} (Ctrl+Enter)
+            {tr('저장', 'Save')} ({keys('Ctrl+Enter')})
           </button>
         </div>
       </div>
