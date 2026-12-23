@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultHeader, displayNumbers, guideLines, itemText, positionText, formatMeasurement, headerLine, MAX_HEADER, move, normalizeDpr, numberMap, prune, toHtml, toMarkdown, toMarkdownPages } from './instructions';
+import type { Instruction } from './types';
+import { blankMarks, defaultHeader, displayNumbers, guideLines, itemText, positionText, formatMeasurement, headerLine, MAX_HEADER, move, normalizeDpr, numberMap, prune, toHtml, toMarkdown, toMarkdownPages } from './instructions';
 import { History } from './history';
 import { canvasFits, compositeLayout, stackSize, wrapText } from './layout';
 
@@ -32,6 +33,16 @@ describe('instructions', () => {
   it('html escapes and lists', () => {
     const html = toHtml(toMarkdown([{ id: 'x', text: '<b>&' }], { imageCount: 1, hasMeasurements: false }));
     expect(html).toContain('<ol><li>&lt;b&gt;&amp;</li></ol>');
+  });
+});
+
+describe('blank marks', () => {
+  it('numbers across pages, skipping done, text-only, written and "keep" ones', () => {
+    const pages: Instruction[][] = [
+      [{ id: 'a', objectId: 'o1', text: '' }, { id: 'b', objectId: 'o2', text: 'x', done: true }, { id: 'c', text: '' }],
+      [{ id: 'd', objectId: 'o4', text: '', intent: 'keep' }, { id: 'e', objectId: 'o5', text: ' ' }],
+    ];
+    expect(blankMarks(pages)).toEqual([{ page: 0, sid: 'o1', n: 1 }, { page: 1, sid: 'o5', n: 4 }]);
   });
 });
 

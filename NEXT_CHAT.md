@@ -4,6 +4,8 @@
 
 **최근 (12-15, PR #31):** 회전·선 두께 숫자 입력, 측정 CSS px 환산(`state.dpr`, prefs `dpr`), 지시문 머리말(`src/ui/HeaderDialog.tsx`, prefs `promptHeader`), 이미지 교체 메뉴, `npm run perf:large`, 데스크톱 단일 인스턴스. E2E 헬퍼는 `tests/e2e/helpers.ts`. 여러 개체 정렬·두 개체 간격(`src/core/align.ts`, `Editor.alignSelection`), OCR 엔진 오프라인 캐시(`public/sw.js` v2), 배지 드래그(`badgeOffset` 사용자 속성), 툴바 줄바꿈 시 화면 위치 보정(`Editor.resize` shiftY).
 
+**UX 점검 (12-23):** 기준은 `docs/UX.md`. 드롭다운은 `src/ui/Menu.tsx`, 선택 속성·자르기 줄은 캔버스 위에 겹치는 `src/ui/PropsBar.tsx`(화면 맞춤은 위쪽 40px를 비움), 빈 지시 안내는 `blankMarks` + `App.copyAll`. 스토어 스크린샷·README GIF는 이 변경 이전 화면.
+
 **영어 화면 (12-23):** `src/core/lang.ts`의 `tr(ko, en)`. 언어는 페이지를 열 때 정함(`?lang=` → 저장한 선택 `sp.lang` → 브라우저 언어 목록에 한국어가 있으면 한국어, 없으면 영어). 메뉴에서 바꾸면 저장 후 새로 고침. 데스크톱은 편집기가 `set_language`로 트레이·오류 문구 언어를 알림(`lang.rs`). 단위·E2E 테스트는 ko-KR 고정, 영어는 `tests/e2e/language.spec.ts`·`lang.test.ts`. 스토어 영어 스크린샷은 아직 한국어 화면.
 
 **편의 기능 (12-23):** 최근 작업(메뉴 > 새 작업이 현재 작업을 보관, 메뉴/빈 화면 > 최근 작업에서 다시 열기; `src/storage/recent.ts`, IndexedDB `recent`·`recent.<id>`, 최대 12개, 예시 작업은 보관 안 함). 지시 완료 체크(`Instruction.done`, 번호·복사·내보내기에서 제외, 표시는 `visible:false`; 번호는 `pending()` 기준). 이미지 교체 + 완료 체크로 다음 라운드만 다시 보내는 흐름.

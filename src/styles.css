@@ -117,7 +117,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .ins textarea:focus { border-color: var(--accent); background: var(--input); outline: none; }
 .ins .del { width: 24px; height: 24px; margin-top: 2px; opacity: 0; }
 .ins:hover .del, .ins.active .del, .ins .del:focus-visible { opacity: .7; }
-.ins .intent { flex: none; margin-top: 2px; height: 24px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--muted); font-size: 11px; appearance: none; cursor: pointer; text-align: center; min-width: 24px; field-sizing: content; }
+.ins .intent { flex: none; margin-top: 2px; height: 24px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--muted); font-size: 11px; appearance: none; cursor: pointer; text-align: left; min-width: 24px; field-sizing: content; }
 .ins .intent:hover, .ins .intent:focus { border-color: var(--line); }
 .ins .intent.bug { color: var(--danger); font-weight: 600; }
 .ins .intent.keep { color: #2f9e44; font-weight: 600; }
