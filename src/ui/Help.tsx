@@ -1,4 +1,5 @@
 import { tr } from '../core/lang';
+import { Dialog } from './Dialog';
 
 const GROUPS: { name: string; rows: [string, string][] }[] = [
   {
@@ -6,7 +7,7 @@ const GROUPS: { name: string; rows: [string, string][] }[] = [
     rows: [
       [tr('Ctrl+V / 드래그', 'Ctrl+V / drag'), tr('이미지 붙여넣기 · 열기', 'Paste or open an image')],
       [tr('Ctrl+V · 드롭 (작업 중)', 'Ctrl+V · drop (while working)'), tr('이미지 추가 (번호 이어짐)', 'Add an image (numbers continue)')],
-      ['Alt+←/→', tr('이전/다음 이미지', 'Previous/next image')],
+      [tr('Alt+←/→ (Shift)', 'Alt+←/→ (Shift)'), tr('이전/다음 이미지 (순서 변경)', 'Previous/next image (reorder)')],
       ['Ctrl+Enter', tr('전체 복사', 'Copy all')],
     ],
   },
@@ -24,6 +25,7 @@ const GROUPS: { name: string; rows: [string, string][] }[] = [
   {
     name: tr('표시 편집', 'Edit marks'),
     rows: [
+      [tr('캔버스에서 Enter', 'Enter on the canvas'), tr('고른 도구로 가운데에 추가 · 선택 도구면 다음 표시', 'Add with the current tool at the center · with Select, next mark')],
       [tr('번호 배지 클릭 · 드래그', 'Number badge: click · drag'), tr('그 표시 선택 + 지시 입력 · 배지 위치 옮기기', 'Select its mark and type the instruction · move the badge')],
       ['Ctrl+Z / Ctrl+Shift+Z', tr('실행 취소 / 다시 실행', 'Undo / redo')],
       ['Ctrl+D · Delete', tr('복제 · 삭제', 'Duplicate · delete')],
@@ -48,8 +50,8 @@ const GROUPS: { name: string; rows: [string, string][] }[] = [
 
 export function Help({ onClose }: { onClose: () => void }) {
   return (
-    <div className="help" role="dialog" aria-label={tr('단축키', 'Shortcuts')} onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()}>
+    <Dialog label={tr('단축키', 'Shortcuts')} onClose={onClose}>
+      <div>
         <div className="help-cols">
           {GROUPS.map((g) => (
             <section key={g.name}>
@@ -76,6 +78,6 @@ export function Help({ onClose }: { onClose: () => void }) {
           )}
         </p>
       </div>
-    </div>
+    </Dialog>
   );
 }

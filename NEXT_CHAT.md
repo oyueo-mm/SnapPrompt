@@ -28,6 +28,8 @@
 
 **저장 (12-23):** 자동 저장은 `src/storage/doc.ts`(`loadDoc`·`saveDoc`·`saveOnExit`, 창 사이 충돌은 최근 작업으로 이동), IndexedDB는 연결 하나를 유지(`idbRun`). 편집 내용이 바뀔 때만 저장. 관련 시험 `tests/e2e/safety.spec.ts`.
 
+**접근성 (12-23):** 새 대화상자는 `Dialog`로 감싸고 처음 포커스는 `data-autofocus`(React `autoFocus`는 닫을 때 포커스 복귀를 깨뜨림). 흰 글자 바탕은 `--*-fill` 색 변수. 캔버스에 포커스하고 Enter로 표시 추가(`Editor.addAtCenter`).
+
 **구조 메모:** `Editor`는 페이지 배열(`pages`, JSON 문자열 objects) + 현재 페이지만 Fabric 캔버스에 올림. 히스토리 스냅샷 = 전체 페이지. 비활성 페이지 렌더는 `renderPage(i)`(StaticCanvas).
 
 **데스크톱:** `desktop/` (Tauri v2). Windows 배포 = Microsoft Store "SnapPrompt Studio"(`docs/WINDOWS-DISTRIBUTION.md`). v0.1.0 스토어 공개(2026-12-22, https://apps.microsoft.com/detail/9PNMVMKM6XL7). 업데이트 자동화 구축 완료(store-api.ps1·store-status.yml·승인 환경 store-production), 남은 것은 사용자 Entra 테넌트·앱 키·Secrets 입력(그 전 업데이트는 Partner Center 수동/브라우저 업로드).

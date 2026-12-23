@@ -63,7 +63,24 @@ export function Panel({ ed, state, width, setWidth, focusReq, toast }: Props) {
 
   return (
     <aside className="panel" style={{ width }} aria-label={tr('수정 지시사항', 'Instructions')}>
-      <div className="resizer" onPointerDown={startResize} role="separator" aria-orientation="vertical" title={tr('너비 조절', 'Resize')} />
+      <div
+        className="resizer"
+        onPointerDown={startResize}
+        role="separator"
+        aria-orientation="vertical"
+        aria-valuenow={width}
+        aria-valuemin={220}
+        aria-valuemax={720}
+        tabIndex={0}
+        title={tr('너비 조절', 'Resize')}
+        aria-label={tr('패널 너비 조절', 'Resize panel')}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          e.nativeEvent.stopPropagation(); // not a nudge of the selected mark
+          setWidth(Math.min(720, Math.max(220, width + (e.key === 'ArrowLeft' ? 20 : -20))));
+        }}
+      />
       <ol className="ins-list">
         {list.map((ins, i) => {
           const active = !!ins.objectId && ins.objectId === state.focusSid;

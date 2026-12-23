@@ -10,6 +10,8 @@ import { parseLink } from './core/agentdock';
 import { blankMarks, normalizeDpr } from './core/instructions';
 import { opener, sendToAgentDock } from './ui/agentdock';
 import { BottomBar } from './ui/BottomBar';
+import { dialogOpen } from './ui/Dialog';
+import { describeSelection } from './ui/describe';
 import { Help } from './ui/Help';
 import { Panel } from './ui/Panel';
 import { PageStrip } from './ui/PageStrip';
@@ -31,6 +33,12 @@ const TOOL_KEYS: Record<string, Tool> = {
 export { TOOL_KEYS };
 
 type Theme = 'system' | 'light' | 'dark';
+
+const deferred = () => {
+  let done = () => {};
+  const promise = new Promise<void>((r) => (done = r));
+  return { promise, done };
+};
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -72,6 +80,8 @@ export default function App() {
     hideToastIn(t.actions ? 8000 : t.kind === 'error' ? 6000 : Math.min(6000, Math.max(2200, 1000 + t.text.length * 60)));
   }, []);
 
+  /** Settles once the autosaved work has been read back (or there is none). */
+  const restored = useRef(deferred());
   /** Writes pending edits now; false when they could not be saved. */
   const flushSave = useRef<() => Promise<boolean>>(async () => false);
   /** The language is fixed per page load (core/lang.ts): save the work, then reload. */
@@ -176,11 +186,11 @@ export default function App() {
             e.clearAll();
           }
         }
-        e.fit();
       })
       .catch(() => showToast({ text: tr('자동 저장소를 열 수 없습니다 (사생활 보호 모드 등). 프로젝트 파일 저장을 사용하세요', 'Autosave storage is not available (private browsing?). Please use Save project file'), kind: 'warn' }))
       .finally(() => {
         ready = true;
+        restored.current.done();
         if (dirty) void save();
       });
     setEd(e);
@@ -221,7 +231,8 @@ export default function App() {
   const sampleId = useRef<string | null>(null);
   const startSample = () => {
     if (!ed) return;
-    loadSample(ed)
+    restored.current.promise
+      .then(() => loadSample(ed))
       .then((id) => (sampleId.current = id))
       .catch((err) => showToast({ text: String((err as Error).message), kind: 'error' }));
   };
@@ -249,6 +260,7 @@ export default function App() {
   const loadFile = useCallback(
     async (f: Blob) => {
       if (!ed || !f.type.startsWith('image/')) return false;
+      await restored.current.promise; // pasted right after opening: restoring the saved work would replace it
       // the first real screenshot takes the place of the example instead of becoming image 2
       const { pages } = ed.getState();
       if (sampleId.current && pages.length === 1 && ed.currentImage?.id === sampleId.current) ed.clearAll();
@@ -392,7 +404,7 @@ export default function App() {
   useEffect(() => {
     if (!ed) return;
     const onPaste = (e: ClipboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || dialogOpen()) return;
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
       if (!file) return;
       e.preventDefault();
@@ -422,10 +434,16 @@ export default function App() {
   // keyboard
   useEffect(() => {
     if (!ed) return;
+    // a control reached with Tab reacts to Space/Enter itself; after a mouse click those keys still belong to the canvas
+    let byPointer = false;
+    const pointer = () => (byPointer = true);
+    const onControl = (e: KeyboardEvent) => !byPointer && e.target instanceof HTMLElement && !!e.target.closest('button, a, summary');
     const down = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') byPointer = false;
+      if (dialogOpen()) return; // the canvas behind a dialog must not change
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
-      if (e.key === 'Enter' && !mod && ed.getState().tool === 'crop' && !isTyping(e.target)) {
+      if (e.key === 'Enter' && !mod && ed.getState().tool === 'crop' && ed.getState().crop && !isTyping(e.target) && !onControl(e)) {
         e.preventDefault();
         void ed.applyCrop();
         return;
@@ -464,13 +482,18 @@ export default function App() {
       } else if (e.key === 'Escape') {
         ed.canvas.discardActiveObject();
         ed.setTool('select');
-        setHelp(false);
-      } else if (e.key === ' ') {
+      } else if (e.key === 'Enter' && e.target === stageEl.current) {
+        e.preventDefault();
+        if (ed.getState().tool === 'select') ed.selectNext(e.shiftKey ? -1 : 1);
+        else ed.addAtCenter();
+      } else if (e.key === ' ' && !onControl(e)) {
         if (!e.repeat) ed.setSpace(true);
         e.preventDefault();
       } else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
-        void ed.switchPage(ed.getState().pageIndex + (e.key === 'ArrowLeft' ? -1 : 1));
+        const at = ed.getState().pageIndex;
+        const to = at + (e.key === 'ArrowLeft' ? -1 : 1);
+        void (e.shiftKey ? ed.movePage(at, to) : ed.switchPage(to));
       } else if (e.key.startsWith('Arrow')) {
         const s = e.shiftKey ? 10 : 1;
         const d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]!;
@@ -493,7 +516,7 @@ export default function App() {
       } else if (k === 'n') {
         ed.toggleNumbered();
       } else if (e.key === '?') {
-        setHelp((h) => !h);
+        setHelp(true);
       } else if (e.key === '\\') {
         setPanelOpen((o) => !o);
       } else if (TOOL_KEYS[k] && !e.shiftKey && !e.altKey) {
@@ -503,9 +526,11 @@ export default function App() {
     const up = (e: KeyboardEvent) => {
       if (e.key === ' ') ed.setSpace(false);
     };
+    window.addEventListener('pointerdown', pointer, true);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => {
+      window.removeEventListener('pointerdown', pointer, true);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
@@ -533,7 +558,18 @@ export default function App() {
       )}
       <div className="main">
         {ed && state && state.image && <PageStrip ed={ed} state={state} onCompare={() => setCompare(true)} toast={showToast} />}
-        <div className="stage" ref={stageEl} data-testid="stage">
+        <div
+          className="stage"
+          ref={stageEl}
+          data-testid="stage"
+          tabIndex={0}
+          role="application"
+          aria-label={state?.image ? tr(`편집 화면, 이미지 ${state.image.width}×${state.image.height}`, `Canvas, image ${state.image.width}×${state.image.height}`) : tr('편집 화면, 이미지 없음', 'Canvas, no image')}
+          aria-describedby="stage-keys"
+        >
+          <span id="stage-keys" hidden>
+            {tr('도구를 고르고 Enter를 누르면 화면 가운데에 표시를 추가합니다. 선택 도구에서는 Enter로 다음 표시를 고르고 방향키로 옮깁니다.', 'Pick a tool and press Enter to add a mark at the center. With the Select tool, Enter picks the next mark and the arrow keys move it.')}
+          </span>
           <canvas ref={canvasEl} />
           {ed && state && <PropsBar ed={ed} state={state} toast={showToast} />}
           {state && !state.image && (
@@ -585,28 +621,35 @@ export default function App() {
           }
         />
       )}
-      {toast && (
-        <div
-          className={`toast ${toast.kind ?? ''}`}
-          role="status"
-          // stays while it is being read or its button is being reached
-          onPointerEnter={() => clearTimeout(toastTimer.current)}
-          onPointerLeave={() => hideToastIn(2200)}
-        >
-          <span>{toast.text}</span>
-          {toast.actions?.map((a) => (
-            <button
-              key={a.label}
-              onClick={() => {
-                a.run();
-                setToast(null);
-              }}
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* always present: screen readers only announce changes inside an existing live region */}
+      <div role="status">
+        {toast && (
+          <div
+            className={`toast ${toast.kind ?? ''}`}
+            // stays while it is being read or its button is being reached, by pointer or by keyboard
+            onPointerEnter={() => clearTimeout(toastTimer.current)}
+            onPointerLeave={() => hideToastIn(2200)}
+            onFocus={() => clearTimeout(toastTimer.current)}
+            onBlur={() => hideToastIn(2200)}
+          >
+            <span>{toast.text}</span>
+            {toast.actions?.map((a) => (
+              <button
+                key={a.label}
+                onClick={() => {
+                  a.run();
+                  setToast(null);
+                }}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div aria-live="polite" className="sr-only">
+        {state && describeSelection(state)}
+      </div>
       {help && <Help onClose={() => setHelp(false)} />}
       {ed && recent && <RecentDialog ed={ed} onClose={() => setRecent(false)} toast={showToast} />}
       {compare && ed && state && state.pages.length > 1 && (() => {

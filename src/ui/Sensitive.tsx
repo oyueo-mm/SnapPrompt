@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { findInLine, type Finding, KIND_LABEL, maskText, padBox } from '../core/sensitive';
 import type { Editor, Toast } from '../engine/editor';
 import { recognizeLines } from '../ocr/ocr';
+import { Dialog } from './Dialog';
 
 /**
  * Reads the current screenshot on this device and offers 가리기 for emails, phone numbers, ID/card
@@ -43,8 +44,8 @@ export function SensitiveDialog({ ed, onClose, toast }: { ed: Editor; onClose: (
     onClose();
   };
   return (
-    <div className="help" role="dialog" aria-label={tr('민감 정보 찾기', 'Find sensitive info')} onClick={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-      <div className="ocr" onClick={(e) => e.stopPropagation()} data-testid="sensitive-dialog">
+    <Dialog label={tr('민감 정보 찾기', 'Find sensitive info')} onClose={onClose}>
+      <div className="ocr" data-testid="sensitive-dialog">
         <b>{tr('민감 정보 찾기', 'Find sensitive info')}</b>
         {found === null && !err && <div className="muted">{stage}</div>}
         {err && <em className="err">{err}</em>}
@@ -77,6 +78,6 @@ export function SensitiveDialog({ ed, onClose, toast }: { ed: Editor; onClose: (
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

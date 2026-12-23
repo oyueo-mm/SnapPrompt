@@ -30,7 +30,16 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'eyedropper', label: tr('색상 추출', 'Color picker'), key: 'I' },
 ];
 const GROUPS = [['select', 'crop'], ['rect', 'ellipse', 'arrow', 'line', 'pen', 'text', 'highlight'], ['redact', 'mosaic', 'blur'], ['measure', 'eyedropper']];
-const COLORS = ['#e5484d', '#f76b15', '#ffc53d', '#30a46c', '#0090ff', '#8e4ec6', '#111418', '#ffffff'];
+const COLORS: [string, string][] = [
+  ['#e5484d', tr('빨강', 'Red')],
+  ['#f76b15', tr('주황', 'Orange')],
+  ['#ffc53d', tr('노랑', 'Yellow')],
+  ['#30a46c', tr('초록', 'Green')],
+  ['#0090ff', tr('파랑', 'Blue')],
+  ['#8e4ec6', tr('보라', 'Purple')],
+  ['#111418', tr('검정', 'Black')],
+  ['#ffffff', tr('흰색', 'White')],
+];
 const WIDTHS = [2, 4, 6, 10];
 
 interface Props {
@@ -116,13 +125,14 @@ export function Toolbar({ ed, state, onOpen, theme, setTheme, onLang, onHelp, pa
       </button>
       <span className="sep" />
       <span className="swatches">
-        {COLORS.map((c) => (
+        {COLORS.map(([c, name]) => (
           <button
             key={c}
             className={`sw ${color.toLowerCase() === c ? 'on' : ''}`}
             style={{ background: c }}
-            title={c}
-            aria-label={`${tr('색상', 'Color')} ${c}`}
+            title={`${name} ${c}`}
+            aria-label={`${tr('색상', 'Color')} ${name}`}
+            aria-pressed={color.toLowerCase() === c}
             onClick={() => ed.setStyle({ color: c })}
           />
         ))}
