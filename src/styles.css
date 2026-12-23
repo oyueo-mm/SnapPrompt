@@ -54,6 +54,8 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .bottombar { border-bottom: 0; border-top: 1px solid var(--line); gap: 4px; min-height: 36px; }
 .grp, .zoom, .swatches, .widths { display: inline-flex; align-items: center; gap: 1px; }
 .sep { width: 1px; height: 20px; background: var(--line); margin: 0 5px; }
+/* keeps the toolbar on one row in a laptop-size window */
+@media (max-width: 1180px) { .toolbar .sep { margin: 0 2px; } }
 .grow { flex: 1; }
 
 .ib {
@@ -100,6 +102,12 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .empty {
   position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 6px;
   pointer-events: none; font-size: 15px;
+}
+.empty .intro { padding: 0 16px 8px; word-break: keep-all; }
+.empty .by-touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .empty .by-touch { display: block; }
+  .empty .by-mouse { display: none; }
 }
 .empty .link { pointer-events: auto; background: none; border: 0; color: var(--accent); padding: 0; text-decoration: underline; }
 
@@ -148,7 +156,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 
 .toast {
   position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 10px;
-  padding: 7px 12px; background: #1d1f23; color: #f2f3f5; border-left: 3px solid var(--accent); box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: min(720px, 92vw);
+  padding: 7px 12px; background: #1d1f23; color: #f2f3f5; border-left: 3px solid var(--accent); box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: min(720px, 92vw); word-break: keep-all;
 }
 .toast.ok { border-left-color: #30a46c; }
 .toast.warn { border-left-color: #ffc53d; }
@@ -237,6 +245,7 @@ select.dpr { height: 24px; width: 72px; margin: 0 2px; font-size: 12px; border: 
   .main { flex-direction: column; }
   .panel { width: auto !important; height: 40%; border-left: 0; border-top: 1px solid var(--line); }
   .resizer { display: none; }
+  .toast { bottom: 84px; width: max-content; }
   .pagestrip { width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow: auto; }
   .pagestrip ol { flex-direction: row; }
 }

@@ -282,7 +282,11 @@ describe('Claude Code target', () => {
     expect(resolveMode({ target: 'claudecode', overrides: {} })).toBe('sequence');
     expect(pasteHint('claudecode', true)).toContain('Alt+V');
     expect(pasteHint('claudecode', false)).toContain('Ctrl+V');
-    expect(pasteHint('claude', true)).toBeUndefined();
+  });
+  it('names where to paste for a known service only', () => {
+    expect(pasteHint('claude', true)).toBe('Claude에 Ctrl+V로 붙여넣으세요');
+    expect(pasteHint('claude', false, true)).toBe('Claude에 붙여넣으세요'); // phone: no keys
+    expect(pasteHint('other', true)).toBeUndefined();
   });
 });
 

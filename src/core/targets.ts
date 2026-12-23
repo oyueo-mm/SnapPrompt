@@ -1,3 +1,4 @@
+import { keys } from './keys';
 import { tr } from './lang';
 import type { CopyMode } from './types';
 
@@ -52,10 +53,13 @@ export function fromLink(saved: CopyPrefs, params: URLSearchParams): CopyPrefs {
   return p;
 }
 
-/** Extra line for the copy toast where the target pastes images in a non-obvious way. */
-export function pasteHint(t: Target, isWindows: boolean): string | undefined {
+/** Extra line for the copy toast: where to go next, and the key where pasting works in a non-obvious way. */
+export function pasteHint(t: Target, isWindows: boolean, touch = false): string | undefined {
   if (t === 'claudecode') return tr(`Claude Code에서 이미지는 ${isWindows ? 'Alt+V' : 'Ctrl+V'}로 붙여넣습니다`, `Paste images into Claude Code with ${isWindows ? 'Alt+V' : 'Ctrl+V'}`);
-  return undefined;
+  if (t === 'other') return undefined;
+  const name = TARGETS.find((x) => x.id === t)!.label;
+  if (touch) return tr(`${name}에 붙여넣으세요`, `Paste into ${name}`);
+  return tr(`${name}에 ${keys('Ctrl+V')}로 붙여넣으세요`, `Paste into ${name} with ${keys('Ctrl+V')}`);
 }
 
 /** Storage key for copy prefs; a valid ?project= keeps choices per project. */

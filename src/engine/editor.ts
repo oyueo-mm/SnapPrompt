@@ -54,6 +54,14 @@ export interface PageInfo {
   count: number;
 }
 
+type ShapeTool = 'rect' | 'ellipse' | 'arrow' | 'line';
+const SHAPE_NAMES: Record<ShapeTool, string> = {
+  rect: tr('영역 그리기', 'Draw a box'),
+  ellipse: tr('원 그리기', 'Draw a circle'),
+  arrow: tr('화살표 그리기', 'Draw an arrow'),
+  line: tr('직선 그리기', 'Draw a line'),
+};
+
 const emptyPage = (): PageSnap => ({ id: uid(), imageId: null, objects: '[]', instructions: [] });
 const samePage = (a: PageSnap, b: PageSnap) =>
   a.id === b.id && a.imageId === b.imageId && a.objects === b.objects && a.instructions === b.instructions;
@@ -127,6 +135,12 @@ export class Editor {
   private guides: { gx: number | null; gy: number | null } | null = null;
   private cropDrag: Point | null = null;
   private badgeDrag: { top: FabricObject; owner: FabricObject; start: Point; orig: { x: number; y: number }; moved: boolean } | null = null;
+  /** where a drag with the Select tool started on an empty spot */
+  private emptyDrag: Point | null = null;
+  private lastShape: ShapeTool = 'rect';
+  private hintsLeft = 2;
+  /** view set by the last fit(), to tell whether the user has moved it since */
+  private fitted = '';
   onToast: (t: Toast) => void = () => {};
   onCommit: () => void = () => {};
   /** called after a numbered object is created so the UI can focus its instruction */
@@ -210,7 +224,7 @@ export class Editor {
         this.guides = null;
         c.requestRenderAll();
       }
-      this.onUp();
+      this.onUp(e);
     });
     c.on('mouse:wheel', (e) => this.onWheel(e.e as WheelEvent));
     c.on('object:modified', () => {
@@ -341,7 +355,10 @@ export class Editor {
       this.canvas.setCursor('grabbing');
       return;
     }
-    if (!this.currentImage) return;
+    if (!this.currentImage) {
+      if (this.state.tool !== 'select') this.onToast({ text: tr('먼저 스크린샷을 넣어 주세요', 'Add a screenshot first') });
+      return;
+    }
     const p = e.scenePoint;
     const tool = this.state.tool;
     if (tool === 'eyedropper') return this.pickColor(p);
@@ -367,6 +384,7 @@ export class Editor {
       this.addText(p);
       return;
     }
+    if (tool === 'select' && !e.target) this.emptyDrag = p;
     if (!DRAG_TOOLS.includes(tool)) return;
     const obj = this.createShape(tool, p);
     this.drawing = { obj, start: p };
@@ -485,7 +503,21 @@ export class Editor {
     this.canvas.requestRenderAll();
   }
 
-  private onUp() {
+  private onUp(e: TPointerEventInfo) {
+    const from = this.emptyDrag;
+    this.emptyDrag = null;
+    if (from && !this.canvas.getActiveObjects().length && this.hintsLeft > 0) {
+      // dragging again after a shape is drawn selects instead of drawing: say so rather than do nothing
+      const d = e.scenePoint.subtract(from);
+      if (Math.min(Math.abs(d.x), Math.abs(d.y)) * this.canvas.getZoom() > 12) {
+        this.hintsLeft--;
+        const tool = this.lastShape;
+        this.onToast({
+          text: tr('지금은 선택 도구입니다. 표시를 그리려면 도구를 고르세요', 'The Select tool is on. Pick a drawing tool to add a mark'),
+          actions: [{ label: SHAPE_NAMES[tool], run: () => this.setTool(tool) }],
+        });
+      }
+    }
     if (this.badgeDrag) {
       const { top, owner, moved } = this.badgeDrag;
       this.badgeDrag = null;
@@ -518,6 +550,7 @@ export class Editor {
       return;
     }
     this.afterCreate(obj);
+    if (this.state.tool in SHAPE_NAMES) this.lastShape = this.state.tool as ShapeTool;
     this.setTool('select');
     this.canvas.setActiveObject(obj);
   }
@@ -815,8 +848,11 @@ export class Editor {
    * row in a narrower window). The view is panned back so the image stays put.
    */
   resize(w: number, h: number, shiftY = 0) {
+    // still showing the whole image (nobody zoomed or panned): keep it whole, e.g. when the image list appears beside it
+    const refit = w !== this.canvas.width && !this.drawing && this.fitted === this.canvas.viewportTransform.join();
     this.canvas.setDimensions({ width: w, height: h });
-    if (shiftY) this.canvas.relativePan(new Point(0, -shiftY));
+    if (refit) this.fit();
+    else if (shiftY) this.canvas.relativePan(new Point(0, -shiftY));
     this.canvas.calcOffset();
     this.canvas.requestRenderAll();
   }
@@ -830,6 +866,7 @@ export class Editor {
     const H = this.canvas.height;
     const z = Math.min((W - pad * 2) / img.width, (H - top - pad) / img.height, 1);
     this.canvas.setViewportTransform([z, 0, 0, z, (W - img.width * z) / 2, top + (H - top - pad - img.height * z) / 2]);
+    this.fitted = this.canvas.viewportTransform.join();
     this.set({ zoom: z });
   }
 

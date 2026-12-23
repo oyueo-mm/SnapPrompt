@@ -1,4 +1,5 @@
 import { tr } from '../core/lang';
+import { keys } from '../core/keys';
 import { Dialog } from './Dialog';
 
 const GROUPS: { name: string; rows: [string, string][] }[] = [
@@ -61,7 +62,7 @@ export function Help({ onClose }: { onClose: () => void }) {
                   {g.rows.map(([k, v]) => (
                     <tr key={k}>
                       <td>
-                        <kbd>{k}</kbd>
+                        <kbd>{keys(k)}</kbd>
                       </td>
                       <td>{v}</td>
                     </tr>

@@ -1,4 +1,5 @@
 import { tr } from '../core/lang';
+import { keys } from '../core/keys';
 import { useState } from 'react';
 import { type AlignOp, canAlign, formatGap } from '../core/align';
 import type { IRect } from '../core/crop';
@@ -123,16 +124,16 @@ export function PropsBar({ ed, state, toast }: { ed: Editor; state: EditorState;
           <button className="ib" title={tr('뒤로 ([)', 'Send backward ([)')} onClick={() => ed.layer('down')}>
             <Icon name="down" />
           </button>
-          <button className="ib" title={tr('복제 (Ctrl+D)', 'Duplicate (Ctrl+D)')} onClick={() => void ed.duplicate()}>
+          <button className="ib" title={keys(tr('복제 (Ctrl+D)', 'Duplicate (Ctrl+D)'))} onClick={() => void ed.duplicate()}>
             <Icon name="dup" />
           </button>
           {sel.canGroup && (
-            <button className="ib" title={tr('그룹 (Ctrl+G)', 'Group (Ctrl+G)')} onClick={() => ed.group()}>
+            <button className="ib" title={keys(tr('그룹 (Ctrl+G)', 'Group (Ctrl+G)'))} onClick={() => ed.group()}>
               <Icon name="group" />
             </button>
           )}
           {sel.isGroup && (
-            <button className="ib" title={tr('그룹 해제 (Ctrl+Shift+G)', 'Ungroup (Ctrl+Shift+G)')} onClick={() => ed.ungroup()}>
+            <button className="ib" title={keys(tr('그룹 해제 (Ctrl+Shift+G)', 'Ungroup (Ctrl+Shift+G)'))} onClick={() => ed.ungroup()}>
               <Icon name="ungroup" />
             </button>
           )}

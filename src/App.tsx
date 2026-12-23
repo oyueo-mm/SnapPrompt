@@ -5,7 +5,8 @@ import type { Style, Tool } from './core/types';
 import { Editor, type Toast } from './engine/editor';
 import { describeSaveError, idbSet, prefs, requestPersist } from './storage/db';
 import { loadDoc, saveDoc, saveOnExit } from './storage/doc';
-import { copy, exportProject } from './ui/actions';
+import { copy, exportProject, getSequence, onSequence, resetSequence } from './ui/actions';
+import { isMac, keys } from './core/keys';
 import { parseLink } from './core/agentdock';
 import { blankMarks, normalizeDpr } from './core/instructions';
 import { opener, sendToAgentDock } from './ui/agentdock';
@@ -55,6 +56,7 @@ export default function App() {
     fromLink(normalize(prefs.get(copyKey, null) ?? prefs.get('copy', null)), new URLSearchParams(location.search)),
   );
   const copyMode = resolveMode(copyPrefs);
+  const sequence = useSyncExternalStore(onSequence, getSequence);
   // AgentDock hand-off: only when the exact AgentDock origin opened this window for a project token
   const [adLink] = useState(() => (opener() ? parseLink(new URLSearchParams(location.search)) : null));
   const [adBusy, setAdBusy] = useState(false);
@@ -250,6 +252,7 @@ export default function App() {
       }
     }
     ed.clearAll();
+    setCopiedRev(null);
     showToast(
       kept
         ? { text: tr('새로 시작합니다. 이전 작업은 최근 작업에 보관했습니다', 'Started new work. The previous one is in Recent work'), actions: [{ label: tr('다시 열기', 'Reopen'), run: () => void openRecent(ed, kept!) }] }
@@ -263,7 +266,10 @@ export default function App() {
       await restored.current.promise; // pasted right after opening: restoring the saved work would replace it
       // the first real screenshot takes the place of the example instead of becoming image 2
       const { pages } = ed.getState();
-      if (sampleId.current && pages.length === 1 && ed.currentImage?.id === sampleId.current) ed.clearAll();
+      if (sampleId.current && pages.length === 1 && ed.currentImage?.id === sampleId.current) {
+        ed.clearAll();
+        setCopiedRev(null);
+      }
       const before = ed.getState().pages.length;
       const hadImage = !!ed.getState().image;
       try {
@@ -375,11 +381,14 @@ export default function App() {
 
   const copyAll = useCallback(async () => {
     if (!ed) return;
+    ed.flush(); // typing still pending would count as an edit after this copy
     const rev = ed.getState().revision;
+    // also continues a step-by-step copy started from a notice while another mode is chosen
+    const mode = getSequence()?.rev === rev ? 'sequence' : copyMode;
     setCopiedRev(null);
     const blank = blankMarks(ed.allPages().map((p) => p.page.instructions));
     const report = (t: Toast) => {
-      if (t.kind !== 'ok' || copyMode === 'image' || !blank.length) return showToast(t);
+      if (t.kind !== 'ok' || mode === 'image' || !blank.length) return showToast(t);
       const { page, sid } = blank[0];
       const nums = blank.map((b) => b.n).join(', ');
       showToast({
@@ -396,7 +405,9 @@ export default function App() {
         ],
       });
     };
-    if (await copy(ed, copyMode, report, pasteHint(copyPrefs.target, /Windows/.test(navigator.userAgent)))) setCopiedRev(rev);
+    // step-by-step notices already say to paste
+    const hint = mode === 'sequence' && copyPrefs.target !== 'claudecode' ? undefined : pasteHint(copyPrefs.target, /Windows/.test(navigator.userAgent), matchMedia('(hover: none) and (pointer: coarse)').matches);
+    if (await copy(ed, mode, report, hint)) setCopiedRev(rev);
   }, [ed, copyMode, showToast, copyPrefs.target]);
   copyAllRef.current = copyAll;
 
@@ -404,9 +415,21 @@ export default function App() {
   useEffect(() => {
     if (!ed) return;
     const onPaste = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || dialogOpen()) return;
+      if (dialogOpen()) return;
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
-      if (!file) return;
+      // drawing a mark leaves the cursor in its instruction, so the next screenshot is often pasted there; copied text (which may carry a picture) stays text
+      if (isTyping(e.target) && (!file || e.clipboardData?.types.includes('text/plain'))) return;
+      if (!file) {
+        showToast({
+          text: isDesktop()
+            ? tr('클립보드에 이미지가 없습니다. 먼저 화면을 캡처하세요', 'There is no image in the clipboard. Take a screenshot first')
+            : isMac
+              ? tr('클립보드에 이미지가 없습니다. ⌘+Ctrl+Shift+4로 캡처한 뒤 붙여넣으세요', 'There is no image in the clipboard. Capture with ⌘+Ctrl+Shift+4, then paste')
+              : tr('클립보드에 이미지가 없습니다. 화면을 캡처한 뒤 붙여넣으세요 (Windows는 Win+Shift+S)', 'There is no image in the clipboard. Take a screenshot, then paste (Win+Shift+S on Windows)'),
+          kind: 'warn',
+        });
+        return;
+      }
       e.preventDefault();
       void loadFile(file);
     };
@@ -414,9 +437,10 @@ export default function App() {
       if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
     };
     const onDrop = (e: DragEvent) => {
-      const fs = [...(e.dataTransfer?.files ?? [])].filter((x) => x.type.startsWith('image/'));
-      if (!fs.length) return;
-      e.preventDefault();
+      if (!e.dataTransfer?.files.length) return;
+      e.preventDefault(); // any file: the browser would open it in place of the editor
+      const fs = [...e.dataTransfer.files].filter((x) => x.type.startsWith('image/'));
+      if (!fs.length) return showToast({ text: tr('이미지 파일만 끌어다 놓을 수 있습니다. 프로젝트 파일은 메뉴에서 여세요', 'Only image files can be dropped here. Open project files from the menu'), kind: 'warn' });
       void (async () => {
         for (const f of fs) await loadFile(f);
       })();
@@ -429,7 +453,7 @@ export default function App() {
       window.removeEventListener('dragover', onDragOver);
       window.removeEventListener('drop', onDrop);
     };
-  }, [ed, loadFile]);
+  }, [ed, loadFile, showToast]);
 
   // keyboard
   useEffect(() => {
@@ -574,13 +598,19 @@ export default function App() {
           {ed && state && <PropsBar ed={ed} state={state} toast={showToast} />}
           {state && !state.image && (
             <div className="empty">
-              <div>
-                <kbd>Ctrl</kbd>+<kbd>V</kbd> {tr('스크린샷 붙여넣기', 'to paste a screenshot')}
+              <div className="muted intro">{tr('스크린샷에 표시하고 고칠 점을 적어 AI 채팅에 한 번에 붙여넣기', 'Mark up a screenshot, write what to change, and paste it all into your AI chat')}</div>
+              <div className="by-touch">
+                <button className="link" onClick={() => document.getElementById('file-input')?.click()}>
+                  {tr('스크린샷 고르기', 'Choose a screenshot')}
+                </button>
+              </div>
+              <div className="by-mouse">
+                <kbd>{keys('Ctrl')}</kbd>+<kbd>V</kbd> {tr('스크린샷 붙여넣기', 'to paste a screenshot')}
               </div>
               {isDesktop() && (
                 <EmptyCapture />
               )}
-              <div className="muted">
+              <div className="muted by-mouse">
                 {tr('또는 이미지를 끌어다 놓거나', 'or drop an image here, or')}{' '}
                 <button className="link" onClick={() => document.getElementById('file-input')?.click()}>
                   {tr('파일 열기', 'open a file')}
@@ -605,9 +635,13 @@ export default function App() {
           ed={ed}
           state={state}
           prefs={copyPrefs}
-          setPrefs={setCopyPrefs}
+          setPrefs={(p) => {
+            setCopyPrefs(p);
+            resetSequence();
+          }}
           onCopy={() => void copyAll()}
           copied={copiedRev === null ? null : copiedRev === state.revision ? 'fresh' : 'stale'}
+          sequence={sequence?.rev === state.revision ? sequence : null}
           toast={showToast}
           saveError={saveError}
           agentDock={
