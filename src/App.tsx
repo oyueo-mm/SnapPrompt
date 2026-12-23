@@ -18,6 +18,7 @@ import { watchClipboardOnFocus } from './pwa/clipboardWatch';
 import { isDesktop, onDesktopCapture } from './pwa/desktop';
 import { EmptyCapture } from './ui/CaptureMenu';
 import { loadSample } from './ui/sample';
+import { PropsBar } from './ui/PropsBar';
 import { Toolbar } from './ui/Toolbar';
 import { RecentDialog } from './ui/Recent';
 import { archiveCurrent, openRecent } from './storage/recent';
@@ -488,6 +489,7 @@ export default function App() {
         {ed && state && state.image && <PageStrip ed={ed} state={state} onCompare={() => setCompare(true)} toast={showToast} />}
         <div className="stage" ref={stageEl} data-testid="stage">
           <canvas ref={canvasEl} />
+          {ed && state && <PropsBar ed={ed} state={state} toast={showToast} />}
           {state && !state.image && (
             <div className="empty">
               <div>

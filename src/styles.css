@@ -43,7 +43,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
   border-bottom: 1px solid var(--line); min-height: 38px; flex-wrap: wrap;
 }
 .bottombar { border-bottom: 0; border-top: 1px solid var(--line); gap: 4px; min-height: 36px; }
-.grp, .props, .zoom, .swatches, .widths { display: inline-flex; align-items: center; gap: 1px; }
+.grp, .zoom, .swatches, .widths { display: inline-flex; align-items: center; gap: 1px; }
 .sep { width: 1px; height: 20px; background: var(--line); margin: 0 5px; }
 .grow { flex: 1; }
 
@@ -52,14 +52,17 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
   border: 0; border-radius: 3px; background: transparent;
 }
 .ib:hover:not(:disabled) { background: var(--hover); }
+.ib:active:not(:disabled) { background: var(--on); }
 .ib.on { background: var(--on); color: var(--accent); }
 .ib.wd span { display: block; width: 16px; background: currentColor; border-radius: 1px; }
 
-.sw { width: 18px; height: 18px; border: 1px solid rgba(0,0,0,.25); border-radius: 2px; margin: 0 1px; padding: 0; position: relative; }
-.sw.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 24px to click, 18px to see */
+.sw { width: 24px; height: 24px; padding: 3px; border: 0; background-clip: content-box !important; position: relative; }
+.sw::after { content: ''; position: absolute; inset: 3px; border: 1px solid rgba(0,0,0,.25); border-radius: 2px; pointer-events: none; }
+.sw.on::after { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sw.custom { background-image: conic-gradient(red, yellow, lime, cyan, blue, magenta, red) !important; cursor: pointer; }
 .sw.custom input { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
-.opacity input { width: 72px; vertical-align: middle; }
+.opacity input { width: 72px; height: 24px; margin: 0 4px 0 0; vertical-align: middle; }
 
 .menu-wrap { position: relative; }
 .menu {
@@ -80,6 +83,11 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .main { display: flex; min-height: 0; }
 .stage { position: relative; flex: 1; min-width: 0; background: var(--stage); overflow: hidden; }
 .stage .canvas-container { position: absolute !important; inset: 0; }
+.propsbar {
+  position: absolute; left: 24px; top: 0; z-index: 5; max-width: calc(100% - 48px); min-height: 34px; padding: 1px 6px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1px;
+  background: var(--bar); border: 1px solid var(--line); border-top: 0; box-shadow: 0 2px 6px rgba(0,0,0,.12);
+}
 .empty {
   position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 6px;
   pointer-events: none; font-size: 15px;
@@ -90,14 +98,14 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
   position: relative; display: flex; flex-direction: column; min-width: 220px; background: var(--bar);
   border-left: 1px solid var(--line); overflow: auto;
 }
-.resizer { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; }
+.resizer { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 2; }
 .resizer:hover { background: var(--accent); opacity: .4; }
 .ins-list { list-style: none; margin: 0; padding: 0; }
 .ins { display: flex; align-items: flex-start; gap: 6px; padding: 5px 4px 5px 8px; border-bottom: 1px solid var(--line); }
 .ins.active { background: var(--on); }
 .ins.over { box-shadow: inset 0 2px 0 var(--accent); }
 .ins .num {
-  flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 3px; border-radius: 50%;
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 2px; border-radius: 50%;
   background: var(--danger); color: #fff; font-weight: 700; font-size: 12px; cursor: grab; user-select: none;
 }
 .ins.free .num { background: var(--muted); }
@@ -109,7 +117,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .ins textarea:focus { border-color: var(--accent); background: var(--input); outline: none; }
 .ins .del { width: 24px; height: 24px; margin-top: 2px; opacity: 0; }
 .ins:hover .del, .ins.active .del, .ins .del:focus-visible { opacity: .7; }
-.ins .intent { flex: none; margin-top: 3px; height: 22px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--muted); font-size: 11px; appearance: none; cursor: pointer; text-align: center; min-width: 22px; field-sizing: content; }
+.ins .intent { flex: none; margin-top: 2px; height: 24px; padding: 0 4px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--muted); font-size: 11px; appearance: none; cursor: pointer; text-align: center; min-width: 24px; field-sizing: content; }
 .ins .intent:hover, .ins .intent:focus { border-color: var(--line); }
 .ins .intent.bug { color: var(--danger); font-weight: 600; }
 .ins .intent.keep { color: #2f9e44; font-weight: 600; }
@@ -160,6 +168,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .pagestrip .idx { left: 0; top: 0; }
 .pagestrip .cnt { right: 0; bottom: 0; background: var(--accent); }
 .pagestrip .rm { position: absolute; right: -2px; top: -2px; width: 16px; height: 16px; background: var(--bar); border: 1px solid var(--line); border-radius: 50%; display: none; }
+.pagestrip .rm::after { content: ''; position: absolute; inset: -5px; } /* 24px+ to click */
 .pagestrip li:hover .rm, .pagestrip li.on .rm { display: grid; }
 .pagestrip .txt { width: auto; padding: 0 6px; font-size: 12px; }
 .save-err { height: 24px; padding: 0 8px; border: 1px solid var(--danger); color: var(--danger); background: transparent; border-radius: 3px; font-size: 12px; }
@@ -175,7 +184,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border: 1px solid va
 .tpl-row { display: flex; align-items: center; }
 .tpl-row > button[role=menuitem] { flex: 1; text-align: left; padding: 5px 10px; border: 0; background: none; color: var(--fg); font-size: 12px; }
 .tpl-row > button[role=menuitem]:hover { background: var(--hover); }
-.tpl-row .ib { width: 22px; height: 22px; opacity: .5; }
+.tpl-row .ib { width: 24px; height: 24px; opacity: .5; }
 .tpl-row .ib:hover { opacity: 1; }
 .tpl-save { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font-size: 12px; }
 .tpl-save:not(:disabled):hover { color: var(--fg); background: var(--hover); }
