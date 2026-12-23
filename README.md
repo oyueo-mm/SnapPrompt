@@ -5,20 +5,23 @@
   <a href="https://oyueo-mm.github.io/SnapPrompt/"><b>웹에서 바로 쓰기</b></a>
   &nbsp;·&nbsp;
   <a href="https://apps.microsoft.com/detail/9PNMVMKM6XL7"><b>Windows 앱 받기 (Microsoft Store)</b></a>
+  &nbsp;·&nbsp;
+  <a href="README.en.md">English</a>
 </p>
 
-![스크린샷에 두 곳을 표시하고 지시를 적은 뒤, 전체 복사를 눌러 AI 대화창에 붙여넣는 과정](docs/images/demo.gif)
+![스크린샷에 두 곳을 표시하고 지시를 적은 뒤, 전체 복사를 눌러 AI 대화창에 붙여넣는 과정](docs/images/demo.ko.gif)
 
 "오른쪽 위 버튼 말고 그 아래 것"처럼 위치를 말로 설명하는 대신, 화면에 번호를 달고 번호마다 할 일을 적습니다. AI는 번호가 찍힌 이미지와 아래 같은 지시문을 함께 받습니다.
 
 ```text
 첨부한 스크린샷에 번호로 표시한 부분을 아래 지시대로 수정해 주세요.
 
-1. 버튼이 너무 작습니다. 높이 48px로 키워 주세요
-2. 상태 글자가 흐려서 안 보입니다. 더 진하게 해 주세요
-```
+1. 버튼이 너무 작습니다. 높이 48px로 키워 주세요 (위치: 가로 90~98%, 세로 7~14%)
+2. 상태 글자가 흐려서 안 보입니다. 더 진하게 해 주세요 (위치: 가로 81~90%, 세로 48~88%)
 
-**English:** Mark up a screenshot, write a note for each number, and paste both into an AI chat in one go. Free, no account, everything stays on your device. [Open the web app in English](https://oyueo-mm.github.io/SnapPrompt/?lang=en)
+※ 번호 원과 표시 도형은 제가 덧붙인 것이며 원래 화면에는 없습니다.
+※ 표시하지 않은 부분은 바꾸지 말아 주세요.
+```
 
 무료이고 회원가입이 없습니다. 이미지와 작업 내용은 서버로 보내지 않고 내 기기에만 저장합니다.
 
@@ -33,14 +36,15 @@
 ## 기능
 
 - **표시:** 영역, 원, 화살표, 직선, 펜, 텍스트, 형광펜. 번호는 순서를 바꾸거나 지워도 자동으로 다시 매겨집니다.
-- **가리기:** `X`로 덮은 부분은 복사한 이미지에서 픽셀째 지워집니다. 모자이크와 흐림은 원본을 추정할 수 있으니 민감한 정보에는 가리기를 쓰세요.
+- **가리기:** `X`로 덮은 부분은 복사한 이미지에서 픽셀째 지워집니다. 모자이크와 흐림은 원본을 추정할 수 있으니 민감한 정보에는 가리기를 쓰세요. 메뉴의 "민감 정보 찾아 가리기"는 이메일, 전화번호, 카드 번호 등을 찾아 한 번에 덮습니다. 놓치는 것이 있을 수 있으니 복사하기 전에 확인하세요.
 - **측정:** 간격과 크기를 px로 재고, 그 값을 지시로 넣습니다. 색상 추출과 정렬 맞춤도 있습니다.
 - **여러 장과 전후 비교:** 여러 스크린샷에 번호를 이어서 달고, 수정 전후를 겹쳐 봅니다.
+- **이어서 작업:** 끝난 지시는 체크해 다음 복사에서 빼고, 지난 작업은 최근 작업에서 다시 엽니다.
 - **글자 인식:** 이미지 속 한국어와 영어를 기기 안에서 읽습니다.
 - **한국어와 영어 화면:** 브라우저 언어에 맞춰 나오고 메뉴에서 바꿀 수 있습니다. 복사되는 지시문도 같은 언어로 나갑니다.
 - **원본 해상도:** 화면을 확대하거나 줄여도 이미지는 원래 크기로 복사됩니다.
 
-![수정 전후를 슬라이더로 비교하는 화면](desktop/store/screenshots/4-compare.png)
+![수정 전후를 슬라이더로 비교하는 화면](desktop/store/screenshots/ko/4-compare.png)
 
 ## Windows 앱
 
@@ -70,7 +74,3 @@ npm run e2e       # Playwright (빌드 후)
 ```
 
 구조와 작업 규칙은 [CLAUDE.md](CLAUDE.md), 현재 상태는 [NEXT_CHAT.md](NEXT_CHAT.md), 결정과 검증 기록은 [docs](docs), Windows 앱은 [desktop](desktop/README.md)에 있습니다.
-
-## In English
-
-SnapPrompt turns a screenshot into instructions an AI can follow: mark what to change, write a note for each number, and copy the image and the notes together. It is free, needs no account, and keeps everything on your device. Use it [in the browser](https://oyueo-mm.github.io/SnapPrompt/) or as a [Windows app](https://apps.microsoft.com/detail/9PNMVMKM6XL7). The interface is currently in Korean.
