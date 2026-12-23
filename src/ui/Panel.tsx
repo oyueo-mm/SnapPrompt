@@ -1,4 +1,5 @@
 import { tr } from '../core/lang';
+import { keys } from '../core/keys';
 import { useEffect, useRef, useState } from 'react';
 import { displayNumbers, INTENTS } from '../core/instructions';
 import type { Instruction, Intent } from '../core/types';
@@ -106,7 +107,7 @@ export function Panel({ ed, state, width, setWidth, focusReq, toast }: Props) {
               <span
                 className="num"
                 draggable
-                title={tr('드래그하여 순서 변경 (Alt+↑/↓)', 'Drag to reorder (Alt+↑/↓)')}
+                title={keys(tr('드래그하여 순서 변경 (Alt+↑/↓)', 'Drag to reorder (Alt+↑/↓)'))}
                 onDragStart={(e) => {
                   setDragFrom(i);
                   e.dataTransfer.effectAllowed = 'move';

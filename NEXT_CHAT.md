@@ -6,6 +6,8 @@
 
 **UX 점검 (12-23):** 기준은 `docs/UX.md`. 드롭다운은 `src/ui/Menu.tsx`, 선택 속성·자르기 줄은 캔버스 위에 겹치는 `src/ui/PropsBar.tsx`(화면 맞춤은 위쪽 40px를 비움), 빈 지시 안내는 `blankMarks` + `App.copyAll`.
 
+**첫 사용자 점검 (12-23):** 막힌 조작에 안내 알림, 지시 입력 중에도 이미지 붙여넣기, 연속 복사 진행 상태는 `actions.ts`의 `getSequence`(내용이 바뀌거나 대상·방식을 바꾸면 처음부터), 전체 보기 상태에서 캔버스 너비가 바뀌면 다시 맞춤(`Editor.resize`), Mac 키 이름 `src/core/keys.ts`, 휴대폰 첫 화면은 파일 고르기 우선. 시험 `tests/e2e/firstuse.spec.ts`. 원격 컨테이너에 Playwright용 브라우저 버전이 없으면 `executablePath: /opt/pw-browsers/chromium`인 임시 설정으로 실행.
+
 **영어 화면 (12-23):** `src/core/lang.ts`의 `tr(ko, en)`. 언어는 페이지를 열 때 정함(`?lang=` → 저장한 선택 `sp.lang` → 브라우저 언어 목록에 한국어가 있으면 한국어, 없으면 영어). 메뉴에서 바꾸면 저장 후 새로 고침. 데스크톱은 편집기가 `set_language`로 트레이·오류 문구 언어를 알림(`lang.rs`). 단위·E2E 테스트는 ko-KR 고정, 영어는 `tests/e2e/language.spec.ts`·`lang.test.ts`.
 
 **편의 기능 (12-23):** 최근 작업(메뉴 > 새 작업이 현재 작업을 보관, 메뉴/빈 화면 > 최근 작업에서 다시 열기; `src/storage/recent.ts`, IndexedDB `recent`·`recent.<id>`, 최대 12개, 예시 작업은 보관 안 함). 지시 완료 체크(`Instruction.done`, 번호·복사·내보내기에서 제외, 표시는 `visible:false`; 번호는 `pending()` 기준). 이미지 교체 + 완료 체크로 다음 라운드만 다시 보내는 흐름.

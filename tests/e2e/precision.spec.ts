@@ -161,8 +161,12 @@ test('align, distribute and match size of several objects, undoable', async ({ p
 
   await align.selectOption('distH');
   const d = (await boxes()).sort((a: any, b: any) => a.x - b.x);
-  const g1 = d[1].x - (d[0].x + d[0].w);
-  const g2 = d[2].x - (d[1].x + d[1].w);
+  // unrounded: rounding each edge on its own can add up to more than the 1px allowed here
+  const [g1, g2] = await page.evaluate(() => {
+    const r = (window as any).snapprompt.canvas.getObjects().map((o: any) => o.getBoundingRect());
+    r.sort((a: any, b: any) => a.left - b.left);
+    return [r[1].left - (r[0].left + r[0].width), r[2].left - (r[1].left + r[1].width)];
+  });
   expect(Math.abs(g1 - g2)).toBeLessThanOrEqual(1);
   expect(d[0].x).toBe(before[0].x);
 

@@ -68,9 +68,27 @@ async function imageBlob(ed: Editor, withText: boolean): Promise<Blob> {
   return toBlob(withText && t.items.length ? composite(img, t.items, t.notes) : img);
 }
 
-/** Sequence state: step through each screenshot, then the text. Resets after 2 minutes. */
-let seqStep = 0;
+/** Step-by-step copy under way: `step` parts of `steps` are copied. Starts over when the content (`rev`) changes, or after 2 minutes. */
+export interface Sequence {
+  step: number;
+  steps: number;
+  rev: number;
+}
+let seq: Sequence | null = null;
 let seqTimer: ReturnType<typeof setTimeout> | undefined;
+const seqListeners = new Set<() => void>();
+const setSequence = (next: Sequence | null) => {
+  clearTimeout(seqTimer);
+  if (next) seqTimer = setTimeout(() => setSequence(null), 120_000);
+  seq = next;
+  seqListeners.forEach((f) => f());
+};
+export const getSequence = () => seq;
+export const resetSequence = () => setSequence(null);
+export const onSequence = (f: () => void) => {
+  seqListeners.add(f);
+  return () => void seqListeners.delete(f);
+};
 
 const fallbacks = (ed: Editor, toast: (t: Toast) => void): Toast['actions'] => [
   { label: tr('이미지만', 'Image only'), run: () => void copy(ed, 'image', toast) },
@@ -112,11 +130,11 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
 
   let parts: { png?: Promise<Blob>; text?: string };
   let label: string;
+  let after: Sequence | null = null;
   if (mode === 'sequence') {
     const steps = pages.length + (text ? 1 : 0);
-    const step = seqStep % Math.max(1, steps);
-    clearTimeout(seqTimer);
-    seqTimer = setTimeout(() => (seqStep = 0), 120_000);
+    const rev = ed.getState().revision;
+    const step = seq && seq.rev === rev && seq.steps === steps ? seq.step : 0;
     if (step < pages.length) {
       parts = { png: ed.renderPage(pages[step].index).then((c) => (c ? toBlob(c) : Promise.reject(new Error(tr('렌더링 실패', 'Rendering failed'))))) };
       label = tr(
@@ -127,7 +145,7 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
       parts = { text };
       label = tr(`${steps}/${steps} 지시문 복사됨 — 이어서 붙여넣으세요`, `${steps}/${steps} Instructions copied. Paste them next`);
     }
-    seqStep = step + 1 >= steps ? 0 : step + 1;
+    if (step + 1 < steps) after = { step: step + 1, steps, rev };
     if (steps === 1) label = tr('복사됨', 'Copied');
   } else if (mode === 'composite') {
     parts = hasImage ? { png: imageBlob(ed, true) } : { text };
@@ -142,12 +160,13 @@ export async function copy(ed: Editor, mode: CopyMode, toast: (t: Toast) => void
     label = tr('지시문 복사됨', 'Instructions copied');
   } else {
     parts = { png: hasImage ? imageBlob(ed, false) : undefined, text: text || undefined };
-    label = hasImage && text ? tr(`이미지${many ? ` ${pages.length}장(결합)` : ''}+지시문을 클립보드에 기록함`, `${many ? `${pages.length} images (as one)` : 'Image'} and instructions copied to the clipboard`) : hasImage ? tr('이미지 복사됨', 'Image copied') : tr('지시문 복사됨', 'Instructions copied');
+    label = hasImage && text ? tr(`이미지${many ? ` ${pages.length}장(결합)` : ''}+지시문 복사됨`, `${many ? `${pages.length} images (as one)` : 'Image'} and instructions copied`) : hasImage ? tr('이미지 복사됨', 'Image copied') : tr('지시문 복사됨', 'Instructions copied');
   }
 
   const pending = writeClipboard(parts);
   toast({ text: tr('복사 중…', 'Copying…') });
   const r = await pending;
+  if (r.ok && mode === 'sequence') setSequence(after); // a failed copy is tried again, not skipped
   if (r.ok && mode === 'composite' && hasImage && tooLong(pages.map((p) => p.image!))) {
     // AI chats shrink the whole picture by its long side, so a very long one loses detail; separate images keep it
     toast({
