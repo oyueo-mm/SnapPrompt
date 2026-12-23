@@ -34,6 +34,12 @@ export { TOOL_KEYS };
 
 type Theme = 'system' | 'light' | 'dark';
 
+const deferred = () => {
+  let done = () => {};
+  const promise = new Promise<void>((r) => (done = r));
+  return { promise, done };
+};
+
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -74,6 +80,8 @@ export default function App() {
     hideToastIn(t.actions ? 8000 : t.kind === 'error' ? 6000 : Math.min(6000, Math.max(2200, 1000 + t.text.length * 60)));
   }, []);
 
+  /** Settles once the autosaved work has been read back (or there is none). */
+  const restored = useRef(deferred());
   /** Writes pending edits now; false when they could not be saved. */
   const flushSave = useRef<() => Promise<boolean>>(async () => false);
   /** The language is fixed per page load (core/lang.ts): save the work, then reload. */
@@ -178,11 +186,11 @@ export default function App() {
             e.clearAll();
           }
         }
-        e.fit();
       })
       .catch(() => showToast({ text: tr('자동 저장소를 열 수 없습니다 (사생활 보호 모드 등). 프로젝트 파일 저장을 사용하세요', 'Autosave storage is not available (private browsing?). Please use Save project file'), kind: 'warn' }))
       .finally(() => {
         ready = true;
+        restored.current.done();
         if (dirty) void save();
       });
     setEd(e);
@@ -223,7 +231,8 @@ export default function App() {
   const sampleId = useRef<string | null>(null);
   const startSample = () => {
     if (!ed) return;
-    loadSample(ed)
+    restored.current.promise
+      .then(() => loadSample(ed))
       .then((id) => (sampleId.current = id))
       .catch((err) => showToast({ text: String((err as Error).message), kind: 'error' }));
   };
@@ -251,6 +260,7 @@ export default function App() {
   const loadFile = useCallback(
     async (f: Blob) => {
       if (!ed || !f.type.startsWith('image/')) return false;
+      await restored.current.promise; // pasted right after opening: restoring the saved work would replace it
       // the first real screenshot takes the place of the example instead of becoming image 2
       const { pages } = ed.getState();
       if (sampleId.current && pages.length === 1 && ed.currentImage?.id === sampleId.current) ed.clearAll();

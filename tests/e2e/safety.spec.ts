@@ -230,3 +230,27 @@ test('text typed after an undo is not thrown away by redo', async ({ page }) => 
   });
   expect((await texts(page))[0]).toBe('새로 쓴 내용');
 });
+
+test('a screenshot that arrives while saved work is still loading is added to it, not lost', async ({ page, context }) => {
+  await dropPng(page);
+  await mark(page, 200, 200, '저장된 작업');
+  await autosaved(page);
+  await page.evaluate(() => {
+    // keep the storage busy, as on a slow disk
+    const r = indexedDB.open('snapprompt', 1);
+    r.onsuccess = () => {
+      const s = r.result.transaction('kv', 'readwrite').objectStore('kv');
+      const until = performance.now() + 1500;
+      const spin = () => {
+        if (performance.now() < until) s.get('x').onsuccess = spin;
+      };
+      spin();
+    };
+  });
+  const next = await context.newPage();
+  await next.goto('/');
+  await dropPng(next, 800, 600, '#993333');
+  await expect(next.getByTestId('pagestrip').locator('li')).toHaveCount(2);
+  await next.waitForTimeout(1500);
+  expect(await next.evaluate(() => (window as any).snapprompt.allPages().map((p: any) => p.image.width))).toEqual([1200, 800]);
+});
