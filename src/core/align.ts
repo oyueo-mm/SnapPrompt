@@ -1,3 +1,5 @@
+import { tr } from './lang';
+
 /** Alignment, distribution and size matching for several boxes (image px). Pure: returns per-box changes. */
 export interface Box {
   x: number;
@@ -82,6 +84,8 @@ export function gapBetween(a: Box, b: Box): { h: number; v: number } {
 
 export function formatGap(g: { h: number; v: number }, dpr = 1): string {
   const r = Math.round;
-  const css = dpr !== 1 ? ` ≈ CSS 가로 ${r(g.h / dpr)}, 세로 ${r(g.v / dpr)} @${dpr}x` : '';
-  return `간격: 가로 ${r(g.h)}px, 세로 ${r(g.v)}px${css}`;
+  const h = tr('가로', 'horizontal');
+  const v = tr('세로', 'vertical');
+  const css = dpr !== 1 ? ` ≈ CSS ${h} ${r(g.h / dpr)}, ${v} ${r(g.v / dpr)} @${dpr}x` : '';
+  return `${tr('간격', 'Gap')}: ${h} ${r(g.h)}px, ${v} ${r(g.v)}px${css}`;
 }

@@ -3,6 +3,7 @@
  * screenshot of one monitor; the user drags a rectangle; the app crops the original pixels.
  * Only the rectangle goes back (`overlay_done`), never image data. In a browser it does nothing.
  */
+import { lang, tr } from '../core/lang';
 import { bigEnough, toImageRect } from '../core/area';
 import type { IRect } from '../core/crop';
 
@@ -12,6 +13,9 @@ const core = (window as unknown as { __TAURI__?: { core: TauriCore } }).__TAURI_
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const hint = document.getElementById('hint')!;
 const ctx = canvas.getContext('2d')!;
+document.documentElement.lang = lang;
+document.title = tr('SnapPrompt 영역 선택', 'SnapPrompt area selection');
+hint.textContent = tr('드래그해 영역 선택 · Enter 화면 전체 · Esc 취소', 'Drag to select an area · Enter: whole screen · Esc: cancel');
 let img: ImageBitmap | null = null;
 let start: [number, number] | null = null;
 let end: [number, number] | null = null;
@@ -104,5 +108,5 @@ if (core) {
     })
     .catch(() => void finish(null));
 } else {
-  hint.textContent = 'SnapPrompt 데스크톱 앱 전용 화면입니다';
+  hint.textContent = tr('SnapPrompt 데스크톱 앱 전용 화면입니다', 'This screen is only for the SnapPrompt desktop app');
 }

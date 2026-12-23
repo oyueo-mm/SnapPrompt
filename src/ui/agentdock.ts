@@ -1,3 +1,4 @@
+import { tr } from '../core/lang';
 import { type AdTarget, checkLimits, type Link, readAck, REASONS } from '../core/agentdock';
 import { compositeText, promptText } from './actions';
 import type { CopyMode } from '../core/types';
@@ -33,7 +34,7 @@ export async function sendToAgentDock(
   onLateAck?: () => void,
 ): Promise<SendResult> {
   const win = opener();
-  if (!win) return { kind: 'blocked', text: 'AgentDock 패널이 닫혀 있어 보낼 수 없습니다. AgentDock에서 SnapPrompt를 다시 열거나 복사를 사용하세요' };
+  if (!win) return { kind: 'blocked', text: tr('AgentDock 패널이 닫혀 있어 보낼 수 없습니다. AgentDock에서 SnapPrompt를 다시 열거나 복사를 사용하세요', 'The AgentDock panel is closed, so nothing can be sent. Open SnapPrompt from AgentDock again, or copy instead') };
   const markdown = promptText(ed);
   const pages = ed.allPages().filter((p) => p.image);
   const early = checkLimits(markdown, pages.map(() => ({ size: 0 })));
@@ -49,7 +50,7 @@ export async function sendToAgentDock(
       const t = compositeText(ed);
       comp = await toBlob(composite(stack(canvases), t.items, t.notes));
     } catch (e) {
-      if (e instanceof CanvasTooLarge) return { kind: 'blocked', text: `${e.message}. 대상의 복사 방식을 바꾸거나 이미지를 나눠 보내세요` };
+      if (e instanceof CanvasTooLarge) return { kind: 'blocked', text: `${e.message}. ${tr('대상의 복사 방식을 바꾸거나 이미지를 나눠 보내세요', 'Change the copy mode or send the images separately')}` };
       throw e;
     }
   }
@@ -74,7 +75,7 @@ export async function sendToAgentDock(
       }
       settled = true;
       clearTimeout(timer);
-      resolve(a.ok ? { kind: 'acked' } : { kind: 'refused', text: REASONS[a.reason ?? ''] ?? a.reason ?? '알 수 없는 이유' });
+      resolve(a.ok ? { kind: 'acked' } : { kind: 'refused', text: REASONS[a.reason ?? ''] ?? a.reason ?? tr('알 수 없는 이유', 'unknown reason') });
     };
     const timer = setTimeout(() => {
       settled = true;

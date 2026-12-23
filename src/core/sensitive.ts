@@ -2,6 +2,7 @@
  * Finds text that usually shouldn't be sent to an AI (emails, phone numbers, ID/card numbers, keys and
  * tokens) in OCR output, and where it is, so it can be offered for 가리기. Pure: OCR words in, boxes out.
  */
+import { tr } from './lang';
 import type { IRect } from './crop';
 
 export interface OcrWord {
@@ -19,11 +20,11 @@ export interface Finding {
 }
 
 export const KIND_LABEL: Record<SensitiveKind, string> = {
-  email: '이메일',
-  phone: '전화번호',
-  rrn: '주민등록번호',
-  card: '카드 번호',
-  key: 'API 키·토큰',
+  email: tr('이메일', 'Email'),
+  phone: tr('전화번호', 'Phone number'),
+  rrn: tr('주민등록번호', 'Korean ID number'),
+  card: tr('카드 번호', 'Card number'),
+  key: tr('API 키·토큰', 'API key / token'),
 };
 
 function luhn(digits: string): boolean {

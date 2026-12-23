@@ -11,5 +11,5 @@ export default defineConfig({
     // overlay.html: area-selection window of the desktop app
     rollupOptions: { input: { main: 'index.html', overlay: 'overlay.html' } },
   },
-  test: { include: ['src/**/*.test.ts'], environment: 'node' },
+  test: { include: ['src/**/*.test.ts'], environment: 'node', setupFiles: ['src/test-setup.ts'] },
 });

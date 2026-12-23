@@ -1,13 +1,14 @@
+import { tr } from '../core/lang';
 import { toHtml } from '../core/instructions';
 
 export type ClipResult = { ok: true; wrote: string[] } | { ok: false; reason: string };
 
 export function explain(err: unknown): string {
   const e = err as DOMException;
-  if (!window.isSecureContext) return 'HTTPS가 아닌 환경에서는 클립보드 쓰기가 차단됩니다.';
-  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return '이 브라우저는 이미지 클립보드 쓰기를 지원하지 않습니다.';
-  if (e?.name === 'NotAllowedError') return '브라우저가 클립보드 접근을 거부했습니다. 페이지를 클릭해 포커스를 준 뒤 다시 시도하세요.';
-  if (e?.name === 'DataError') return '브라우저가 이 형식 조합을 거부했습니다. 이미지·텍스트를 따로 복사하세요.';
+  if (!window.isSecureContext) return tr('HTTPS가 아닌 환경에서는 클립보드 쓰기가 차단됩니다.', 'The browser blocks clipboard writing without HTTPS.');
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return tr('이 브라우저는 이미지 클립보드 쓰기를 지원하지 않습니다.', 'This browser does not support copying images.');
+  if (e?.name === 'NotAllowedError') return tr('브라우저가 클립보드 접근을 거부했습니다. 페이지를 클릭해 포커스를 준 뒤 다시 시도하세요.', 'The browser refused clipboard access. Click the page to focus it, then try again.');
+  if (e?.name === 'DataError') return tr('브라우저가 이 형식 조합을 거부했습니다. 이미지·텍스트를 따로 복사하세요.', 'The browser refused this combination of formats. Copy the image and the text separately.');
   return `${e?.name ?? 'Error'}: ${e?.message ?? String(err)}`;
 }
 

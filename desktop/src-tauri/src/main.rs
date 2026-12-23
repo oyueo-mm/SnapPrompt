@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod filecopy;
+mod lang;
 mod settings;
 
 use std::io::Cursor;
@@ -11,6 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use lang::tr;
 use serde::Serialize;
 use settings::{MonitorMode, Settings};
 use tauri::ipc::Response;
@@ -53,6 +55,7 @@ struct TrayItems {
     open: MenuItem<Wry>,
     area: MenuItem<Wry>,
     full: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -84,7 +87,7 @@ fn monitor_under_cursor(app: &AppHandle) -> Result<xcap::Monitor, String> {
         .map_err(|e| e.to_string())?
         .into_iter()
         .find(|m| m.is_primary().unwrap_or(false))
-        .ok_or_else(|| "모니터를 찾을 수 없습니다".into())
+        .ok_or_else(|| tr("모니터를 찾을 수 없습니다", "No monitor was found").into())
 }
 
 /// Every monitor stitched at its desktop position (physical pixels); gaps stay transparent.
@@ -95,7 +98,7 @@ fn capture_all() -> Result<RgbaImage, String> {
         shots.push((x, y, m.capture_image().map_err(|e| e.to_string())?));
     }
     if shots.is_empty() {
-        return Err("모니터를 찾을 수 없습니다".into());
+        return Err(tr("모니터를 찾을 수 없습니다", "No monitor was found").into());
     }
     let rects: Vec<(i32, i32, u32, u32)> = shots.iter().map(|(x, y, i)| (*x, *y, i.width(), i.height())).collect();
     let (min_x, min_y, w, h) = settings::bounds(&rects);
@@ -181,7 +184,7 @@ fn capture(app: &AppHandle, kind: Kind) {
             if let Some(w) = app.get_webview_window("overlay") {
                 if !w.is_visible().unwrap_or(true) {
                     let _ = w.destroy();
-                    return Err("영역 선택 창을 표시하지 못했습니다".into());
+                    return Err(tr("영역 선택 창을 표시하지 못했습니다", "The area selection window could not be shown").into());
                 }
             }
             Ok(())
@@ -197,7 +200,7 @@ fn capture(app: &AppHandle, kind: Kind) {
 /// frozen screenshot is painted (`overlay_ready`) so there is no blank flash.
 fn open_overlay(app: &AppHandle, pos: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> tauri::Result<()> {
     let w = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-        .title("SnapPrompt 영역 선택")
+        .title(tr("SnapPrompt 영역 선택", "SnapPrompt area selection"))
         .decorations(false)
         .resizable(false)
         .always_on_top(true)
@@ -214,7 +217,7 @@ fn only(window: &tauri::Window, label: &str) -> Result<(), String> {
     if window.label() == label {
         Ok(())
     } else {
-        Err("허용되지 않은 창입니다".into())
+        Err(tr("허용되지 않은 창입니다", "This window is not allowed to do that").into())
     }
 }
 
@@ -227,7 +230,7 @@ fn take_capture(window: tauri::Window, pending: State<'_, Pending>) -> Result<Re
         .unwrap()
         .take()
         .map(Response::new)
-        .ok_or_else(|| "가져올 캡처가 없습니다".into())
+        .ok_or_else(|| tr("가져올 캡처가 없습니다", "There is no capture to load").into())
 }
 
 #[tauri::command]
@@ -238,7 +241,7 @@ fn overlay_image(window: tauri::Window, area: State<'_, Area>) -> Result<Respons
         .unwrap()
         .as_ref()
         .map(|a| Response::new(a.png.clone()))
-        .ok_or_else(|| "선택할 캡처가 없습니다".into())
+        .ok_or_else(|| tr("선택할 캡처가 없습니다", "There is no capture to select from").into())
 }
 
 #[tauri::command]
@@ -264,7 +267,7 @@ fn overlay_done(app: AppHandle, window: tauri::Window, rect: Option<[u32; 4]>) -
         let _ = w.destroy();
     }
     let Some(src) = src else {
-        fail(&app, "선택할 캡처가 없습니다".into());
+        fail(&app, tr("선택할 캡처가 없습니다", "There is no capture to select from").into());
         return Ok(());
     };
     match rect.and_then(|r| settings::clamp_rect(r, src.image.width(), src.image.height())) {
@@ -295,12 +298,22 @@ fn capture_now(app: AppHandle, area: Option<bool>) {
 fn copy_png_file(app: AppHandle, window: tauri::Window, request: tauri::ipc::Request<'_>) -> Result<String, String> {
     only(&window, "main")?;
     let tauri::ipc::InvokeBody::Raw(png) = request.body() else {
-        return Err("이미지 데이터가 없습니다".into());
+        return Err(tr("이미지 데이터가 없습니다", "There is no image data").into());
     };
     let dir = app.path().temp_dir().map_err(|e| e.to_string())?.join("SnapPrompt");
     let path = filecopy::save(&dir, png, std::time::SystemTime::now())?;
     filecopy::to_clipboard(&path)?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// The editor reports its language on every load (it decides: menu choice, else the system language).
+#[tauri::command]
+fn set_language(app: AppHandle, window: tauri::Window, lang: String, cur: State<'_, Current>) -> Result<(), String> {
+    only(&window, "main")?;
+    lang::set(&lang);
+    let s = cur.0.lock().unwrap().clone();
+    update_tray(&app, &s);
+    Ok(())
 }
 
 #[tauri::command]
@@ -328,7 +341,7 @@ fn set_settings(app: AppHandle, window: tauri::Window, next: Settings) -> Result
 }
 
 fn parse(s: &str) -> Result<Shortcut, String> {
-    Shortcut::from_str(s).map_err(|_| format!("단축키 형식이 올바르지 않습니다: {s}"))
+    Shortcut::from_str(s).map_err(|_| format!("{}: {s}", tr("단축키 형식이 올바르지 않습니다", "Invalid shortcut")))
 }
 
 /// Unregister ours and register the given pair; a key another app owns is reported by name.
@@ -338,7 +351,12 @@ fn register(app: &AppHandle, s: &Settings) -> Result<(), String> {
         None => Ok(()),
         Some(label) => {
             let accel = s.keys().into_iter().find(|(n, _)| n == label).map(|(_, a)| a).unwrap_or_default();
-            Err(format!("{label} 단축키 {}를 등록할 수 없습니다 (다른 앱이 사용 중일 수 있음)", settings::label(accel)))
+            let (name, key) = (settings::display(label), settings::label(accel));
+            Err(tr(
+                &format!("{name} 단축키 {key}를 등록할 수 없습니다 (다른 앱이 사용 중일 수 있음)"),
+                &format!("The shortcut {key} for \"{name}\" could not be registered (another app may be using it)"),
+            )
+            .into())
         }
     }
 }
@@ -362,14 +380,19 @@ fn register_each(app: &AppHandle, s: &Settings) -> (Settings, Vec<&'static str>)
     (ok, failed)
 }
 
+fn tooltip(area: &str) -> String {
+    settings::menu_text(tr("SnapPrompt — 영역 캡처", "SnapPrompt — Capture area"), area)
+}
+
 fn update_tray(app: &AppHandle, s: &Settings) {
     if let Some(items) = app.try_state::<TrayItems>() {
-        let _ = items.open.set_text(settings::menu_text("SnapPrompt 열기", &s.open));
-        let _ = items.area.set_text(settings::menu_text("영역 캡처", &s.area));
-        let _ = items.full.set_text(settings::menu_text("전체 화면 캡처", &s.full));
+        let _ = items.open.set_text(settings::menu_text(settings::display(settings::OPEN), &s.open));
+        let _ = items.area.set_text(settings::menu_text(settings::display(settings::AREA), &s.area));
+        let _ = items.full.set_text(settings::menu_text(settings::display(settings::FULL), &s.full));
+        let _ = items.quit.set_text(tr("종료", "Quit"));
     }
     if let Some(tray) = app.tray_by_id("main") {
-        let _ = tray.set_tooltip(Some(settings::menu_text("SnapPrompt — 영역 캡처", &s.area)));
+        let _ = tray.set_tooltip(Some(tooltip(&s.area)));
     }
 }
 
@@ -409,6 +432,7 @@ fn main() {
             overlay_done,
             get_settings,
             set_settings,
+            set_language,
             copy_png_file
         ])
         .setup(|app| {
@@ -419,15 +443,15 @@ fn main() {
                 eprintln!("global shortcut unavailable: {failed:?}");
             }
             *app.state::<Current>().0.lock().unwrap() = s.clone();
-            let area = MenuItem::with_id(app, "area", settings::menu_text("영역 캡처", &s.area), true, None::<&str>)?;
-            let full = MenuItem::with_id(app, "full", settings::menu_text("전체 화면 캡처", &s.full), true, None::<&str>)?;
-            let open = MenuItem::with_id(app, "open", settings::menu_text("SnapPrompt 열기", &s.open), true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
+            let area = MenuItem::with_id(app, "area", settings::menu_text(settings::display(settings::AREA), &s.area), true, None::<&str>)?;
+            let full = MenuItem::with_id(app, "full", settings::menu_text(settings::display(settings::FULL), &s.full), true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", settings::menu_text(settings::display(settings::OPEN), &s.open), true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", tr("종료", "Quit"), true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &area, &full, &quit])?;
-            app.manage(TrayItems { open: open.clone(), area, full });
+            app.manage(TrayItems { open, area, full, quit });
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().cloned().ok_or("no icon")?)
-                .tooltip(settings::menu_text("SnapPrompt — 영역 캡처", &s.area))
+                .tooltip(tooltip(&s.area))
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id.as_ref() {

@@ -1,3 +1,5 @@
+import { tr } from './lang';
+
 /**
  * Global shortcut strings for the desktop app, in the format the Tauri shortcut plugin parses
  * ("Ctrl+Shift+Digit2"). Same rules as desktop/src-tauri/src/settings.rs `valid_accel`.
@@ -37,14 +39,14 @@ export function validAccel(a: string): boolean {
   return (strong || loneOk) && !(parts.includes('Ctrl') && parts.includes('Alt') && key === 'Delete');
 }
 
-/** Why an accelerator cannot be used, in Korean, or null. */
+/** Why an accelerator cannot be used, or null. */
 export function accelProblem(a: string): string | null {
   if (validAccel(a)) return null;
   const key = a.split('+').pop() ?? '';
-  if (!keyOk(key)) return '이 키는 전역 단축키로 쓸 수 없습니다';
-  return 'Ctrl, Alt 또는 Win과 함께 눌러 주세요 (PrintScreen, F13~F24는 단독 가능)';
+  if (!keyOk(key)) return tr('이 키는 전역 단축키로 쓸 수 없습니다', 'This key cannot be used as a global shortcut');
+  return tr('Ctrl, Alt 또는 Win과 함께 눌러 주세요 (PrintScreen, F13~F24는 단독 가능)', 'Combine it with Ctrl, Alt or Win (PrintScreen and F13–F24 also work alone)');
 }
 
 /** "Ctrl+Shift+Digit2" → "Ctrl+Shift+2", "Super" → "Win". */
 export const accelLabel = (a: string) =>
-  a ? a.split('+').map((p) => (p === 'Super' ? 'Win' : p.replace(/^(Digit|Key)/, ''))).join('+') : '없음';
+  a ? a.split('+').map((p) => (p === 'Super' ? 'Win' : p.replace(/^(Digit|Key)/, ''))).join('+') : tr('없음', 'none');

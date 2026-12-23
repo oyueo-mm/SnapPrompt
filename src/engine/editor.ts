@@ -1,3 +1,4 @@
+import { tr } from '../core/lang';
 import {
   ActiveSelection,
   StaticCanvas,
@@ -18,7 +19,7 @@ import { History } from '../core/history';
 import { lines, snapBox } from '../core/snap';
 import { dragRect, intersects, type IRect } from '../core/crop';
 import { align, type AlignOp, type Box, canAlign, gapBetween } from '../core/align';
-import { formatMeasurement, type MarkBox, move, numberMap, pending, prune, uid } from '../core/instructions';
+import { isMeasureText, measureText, type MarkBox, move, numberMap, pending, prune, uid } from '../core/instructions';
 import type { Instruction, Intent, Style, Tool } from '../core/types';
 import { badgeHit, drawBadges, flatten, sceneBounds } from './badges';
 import { Obscure, type Role, Segment, setObscureSource } from './shapes';
@@ -316,7 +317,7 @@ export class Editor {
     c.width = rect.w;
     c.height = rect.h;
     c.getContext('2d')!.drawImage(img.el, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
-    const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('자르기 실패'))), 'image/png'));
+    const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(tr('자르기 실패', 'Crop failed')))), 'image/png'));
     const rec = await this.decode(blob);
     this.canvas.discardActiveObject();
     const outside = this.canvas.getObjects().filter((o) => !intersects(rect, o.getBoundingRect()));
@@ -532,7 +533,7 @@ export class Editor {
   private afterCreate(obj: FabricObject) {
     obj.setCoords();
     if (obj.numbered && obj.sid) {
-      const text = obj instanceof Segment && obj.kind === 'measure' ? `측정: ${formatMeasurement(obj.measurement(), this.state.dpr)}` : '';
+      const text = obj instanceof Segment && obj.kind === 'measure' ? measureText(obj.measurement(), this.state.dpr) : '';
       this.set({ instructions: [...this.state.instructions, { id: uid(), objectId: obj.sid, text }] });
     }
     this.commit();
@@ -605,7 +606,7 @@ export class Editor {
       await el.decode();
     } catch {
       URL.revokeObjectURL(url);
-      throw new Error('이미지를 읽을 수 없습니다');
+      throw new Error(tr('이미지를 읽을 수 없습니다', 'This image cannot be read'));
     }
     const rec: ImageRec = { id: id ?? uid(), blob, url, el, width: el.naturalWidth, height: el.naturalHeight };
     this.images.set(rec.id, rec);
@@ -1080,8 +1081,8 @@ export class Editor {
     this.onToast({
       text: `${hex.toUpperCase()} · rgb(${rgb.join(', ')}) · (${Math.floor(p.x)}, ${Math.floor(p.y)})`,
       actions: [
-        { label: 'HEX 복사', run: () => void navigator.clipboard.writeText(hex.toUpperCase()) },
-        { label: '지시문에 추가', run: () => this.appendToFocused(`색상 ${hex.toUpperCase()}`) },
+        { label: tr('HEX 복사', 'Copy HEX'), run: () => void navigator.clipboard.writeText(hex.toUpperCase()) },
+        { label: tr('지시문에 추가', 'Add to instruction'), run: () => this.appendToFocused(`${tr('색상', 'Color')} ${hex.toUpperCase()}`) },
       ],
     });
   }
@@ -1113,12 +1114,12 @@ export class Editor {
     const measures = new Map(
       flatten(this.canvas.getObjects())
         .filter((o): o is Segment => o instanceof Segment && o.kind === 'measure' && !!o.sid)
-        .map((o) => [o.sid!, `측정: ${formatMeasurement(o.measurement(), this.state.dpr)}`]),
+        .map((o) => [o.sid!, measureText(o.measurement(), this.state.dpr)]),
     );
     if (measures.size)
       all = all.map((i) => {
         const t = i.objectId ? measures.get(i.objectId) : undefined;
-        return t && i.text.startsWith('측정: ') && !i.text.includes('\n') && i.text !== t ? { ...i, text: t } : i;
+        return t && isMeasureText(i.text) && i.text !== t ? { ...i, text: t } : i;
       });
     if (all !== this.state.instructions) this.set({ instructions: all });
     const snap = this.snapshot();

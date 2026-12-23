@@ -18,6 +18,8 @@
 2. 상태 글자가 흐려서 안 보입니다. 더 진하게 해 주세요
 ```
 
+**English:** Mark up a screenshot, write a note for each number, and paste both into an AI chat in one go. Free, no account, everything stays on your device. [Open the web app in English](https://oyueo-mm.github.io/SnapPrompt/?lang=en)
+
 무료이고 회원가입이 없습니다. 이미지와 작업 내용은 서버로 보내지 않고 내 기기에만 저장합니다.
 
 ## 사용법
@@ -35,6 +37,7 @@
 - **측정:** 간격과 크기를 px로 재고, 그 값을 지시로 넣습니다. 색상 추출과 정렬 맞춤도 있습니다.
 - **여러 장과 전후 비교:** 여러 스크린샷에 번호를 이어서 달고, 수정 전후를 겹쳐 봅니다.
 - **글자 인식:** 이미지 속 한국어와 영어를 기기 안에서 읽습니다.
+- **한국어와 영어 화면:** 브라우저 언어에 맞춰 나오고 메뉴에서 바꿀 수 있습니다. 복사되는 지시문도 같은 언어로 나갑니다.
 - **원본 해상도:** 화면을 확대하거나 줄여도 이미지는 원래 크기로 복사됩니다.
 
 ![수정 전후를 슬라이더로 비교하는 화면](desktop/store/screenshots/4-compare.png)

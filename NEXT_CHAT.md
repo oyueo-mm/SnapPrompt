@@ -4,6 +4,8 @@
 
 **최근 (12-15, PR #31):** 회전·선 두께 숫자 입력, 측정 CSS px 환산(`state.dpr`, prefs `dpr`), 지시문 머리말(`src/ui/HeaderDialog.tsx`, prefs `promptHeader`), 이미지 교체 메뉴, `npm run perf:large`, 데스크톱 단일 인스턴스. E2E 헬퍼는 `tests/e2e/helpers.ts`. 여러 개체 정렬·두 개체 간격(`src/core/align.ts`, `Editor.alignSelection`), OCR 엔진 오프라인 캐시(`public/sw.js` v2), 배지 드래그(`badgeOffset` 사용자 속성), 툴바 줄바꿈 시 화면 위치 보정(`Editor.resize` shiftY).
 
+**영어 화면 (12-23):** `src/core/lang.ts`의 `tr(ko, en)`. 언어는 페이지를 열 때 정함(`?lang=` → 저장한 선택 `sp.lang` → 브라우저 언어 목록에 한국어가 있으면 한국어, 없으면 영어). 메뉴에서 바꾸면 저장 후 새로 고침. 데스크톱은 편집기가 `set_language`로 트레이·오류 문구 언어를 알림(`lang.rs`). 단위·E2E 테스트는 ko-KR 고정, 영어는 `tests/e2e/language.spec.ts`·`lang.test.ts`. 스토어 영어 스크린샷은 아직 한국어 화면.
+
 **편의 기능 (12-23):** 최근 작업(메뉴 > 새 작업이 현재 작업을 보관, 메뉴/빈 화면 > 최근 작업에서 다시 열기; `src/storage/recent.ts`, IndexedDB `recent`·`recent.<id>`, 최대 12개, 예시 작업은 보관 안 함). 지시 완료 체크(`Instruction.done`, 번호·복사·내보내기에서 제외, 표시는 `visible:false`; 번호는 `pending()` 기준). 이미지 교체 + 완료 체크로 다음 라운드만 다시 보내는 흐름.
 
 **복사 결과 개선 (12-23, 경쟁 서비스 조사 반영):** 지시마다 위치 %(`PageSnap.marks`, `livePage()`에서 sceneBounds로 계산, 예전 저장본의 비현재 페이지는 한 번 열어야 생김), 끝 안내 문장(표시는 덧붙인 것·가린 영역 수·표시 안 한 곳 유지; `guideLines`), 둘 다 메뉴 > 지시문 설정에서 끔(prefs `promptExtras`). 합성 이미지 글자 크기는 긴 변 기준(1568px로 줄여도 약 16px, `layout.ts`). 대상 Claude Code(연속 복사, 토스트에 Alt+V/Ctrl+V 안내, AgentDock으로는 'other'). 조사 문서: https://claude.ai/artifact/M82xVudiBBB2Zavyvkea2s

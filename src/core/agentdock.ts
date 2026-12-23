@@ -1,3 +1,5 @@
+import { tr } from './lang';
+
 /**
  * AgentDock hand-off (docs/AGENTDOCK.md, stage 3). Pure checks only — no DOM.
  * Results go to the AgentDock side panel that opened this window, via postMessage. No server.
@@ -28,15 +30,15 @@ const mib = (n: number) => `${(n / 1048576).toFixed(1)}MB`;
 /** Every reason the receiver would refuse or silently drop something. Empty = OK to send. */
 export function checkLimits(markdown: string, images: { size: number }[], composite?: { size: number }): string[] {
   const out: string[] = [];
-  if (!markdown.trim()) out.push('지시문이 비어 있습니다. AgentDock은 지시문이 있어야 받습니다');
-  if (markdown.length > LIMITS.text) out.push(`지시문이 ${markdown.length.toLocaleString()}자로 한도 ${LIMITS.text.toLocaleString()}자를 넘습니다`);
-  if (images.length > LIMITS.images) out.push(`이미지가 ${images.length}장으로 한도 ${LIMITS.images}장을 넘습니다`);
+  if (!markdown.trim()) out.push(tr('지시문이 비어 있습니다. AgentDock은 지시문이 있어야 받습니다', 'There are no instructions. AgentDock only accepts prompts with instructions'));
+  if (markdown.length > LIMITS.text) out.push(tr(`지시문이 ${markdown.length.toLocaleString()}자로 한도 ${LIMITS.text.toLocaleString()}자를 넘습니다`, `The prompt is ${markdown.length.toLocaleString()} characters, over the ${LIMITS.text.toLocaleString()} limit`));
+  if (images.length > LIMITS.images) out.push(tr(`이미지가 ${images.length}장으로 한도 ${LIMITS.images}장을 넘습니다`, `There are ${images.length} images, over the limit of ${LIMITS.images}`));
   images.forEach((im, i) => {
-    if (im.size > LIMITS.imageBytes) out.push(`이미지 ${i + 1}이 ${mib(im.size)}로 장당 한도 10MB를 넘습니다 (자르기로 줄여 주세요)`);
+    if (im.size > LIMITS.imageBytes) out.push(tr(`이미지 ${i + 1}이 ${mib(im.size)}로 장당 한도 10MB를 넘습니다 (자르기로 줄여 주세요)`, `Image ${i + 1} is ${mib(im.size)}, over the 10MB limit per image (crop it to make it smaller)`));
   });
-  if (composite && composite.size > LIMITS.imageBytes) out.push(`합성 이미지가 ${mib(composite.size)}로 장당 한도 10MB를 넘습니다`);
+  if (composite && composite.size > LIMITS.imageBytes) out.push(tr(`합성 이미지가 ${mib(composite.size)}로 장당 한도 10MB를 넘습니다`, `The combined image is ${mib(composite.size)}, over the 10MB limit per image`));
   const total = images.reduce((n, im) => n + im.size, 0) + (composite?.size ?? 0);
-  if (total > LIMITS.totalBytes) out.push(`이미지 합계가 ${mib(total)}로 한도 50MB를 넘습니다`);
+  if (total > LIMITS.totalBytes) out.push(tr(`이미지 합계가 ${mib(total)}로 한도 50MB를 넘습니다`, `The images total ${mib(total)}, over the 50MB limit`));
   return out;
 }
 
@@ -57,10 +59,10 @@ export function readAck(data: unknown, origin: string, fromOpener: boolean, id: 
 }
 
 export const REASONS: Record<string, string> = {
-  origin: '보낸 곳(origin)이 허용되지 않았습니다',
-  format: '형식이 맞지 않습니다 (버전 차이)',
-  'unknown-project': '이 창을 연 프로젝트와 다릅니다',
-  empty: '지시문이 비어 있습니다',
-  'too-large': '크기 한도를 넘었습니다',
-  storage: 'AgentDock 대기열에 저장하지 못했습니다',
+  origin: tr('보낸 곳(origin)이 허용되지 않았습니다', 'the sender (origin) is not allowed'),
+  format: tr('형식이 맞지 않습니다 (버전 차이)', 'the format does not match (different versions)'),
+  'unknown-project': tr('이 창을 연 프로젝트와 다릅니다', 'it is not the project that opened this window'),
+  empty: tr('지시문이 비어 있습니다', 'there are no instructions'),
+  'too-large': tr('크기 한도를 넘었습니다', 'it is over the size limit'),
+  storage: tr('AgentDock 대기열에 저장하지 못했습니다', 'it could not be saved to the AgentDock queue'),
 };
